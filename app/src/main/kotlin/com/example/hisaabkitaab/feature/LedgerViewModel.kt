@@ -63,6 +63,14 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
         combine(dao.balances(), dao.periodTotals(s, e), dao.spendingByCategory(s, e), dao.activity("", 6)) { a, t, c, r -> Overview(p, a, t, c, r) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Six months: up to now when that includes the month on screen, otherwise up to that month. */
+    val trend: StateFlow<List<MonthBar>> = combine(period, prefs.startDay) { p, first -> p to first }.flatMapLatest { (p, first) ->
+        val now = Period.monthly(LocalDate.now(), first)
+        val last = if (p.start <= now.start && p.start > now.start.minusMonths(6)) now else p
+        val months = (5L downTo 0L).map { Period.monthly(last.start.minusMonths(it), first) }
+        combine(months.map { m -> dao.periodTotals(m.start.toEpochDay(), m.endExclusive.toEpochDay()) }) { t -> months.zip(t.toList()) { m, x -> MonthBar(m, x.income, x.spending) } }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val activity: StateFlow<List<ActivityRow>?> = filter.debounce { if (it.query.isEmpty()) 0L else 200L }
         .flatMapLatest { f -> dao.activity(f.query.trim(), f.limit, f.types(), f.accountId, f.categoryId, f.from, f.to, f.min, f.max) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

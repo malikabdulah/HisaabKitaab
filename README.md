@@ -3,6 +3,14 @@
 A local-first personal finance app for Android (PKR, English). No account, no internet permission.
 Working title and package name are provisional. **Not production-ready:** see "Not built yet".
 
+## Install on a phone
+
+1. On the phone, sign in to GitHub in the browser and open this repository's **Releases** page.
+2. Download `HisaabKitaab.apk` and open it. Android asks once to allow installs from that browser.
+
+Needs Android 8.0 or later. Every version is signed with the same key, so newer ones install over older ones and keep the records.
+Make an encrypted backup first anyway: removing the app also removes its records.
+
 ## Build
 
 Needs JDK 21, and Android SDK `platforms;android-36`, `build-tools;36.0.0`, `platform-tools`.
@@ -30,6 +38,7 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 - Home screen widgets (quick add, daily budget with amounts hidden until allowed) and launcher shortcuts.
 - Rules that remember a category, account, fund or title for a shop or account number. They fill in forms, alerts and blank import rows, say why, and can be applied to past transactions with a preview and undo.
 - Regular bills and income: due dates, optional reminders, matching to alerts or recorded payments, skipping, and suggestions from history. Nothing is posted until confirmed.
+- Insights: income and spending for six months, each category's share, and cash in and out.
 - Available to spend and a per-day figure, with the full calculation shown.
 - Activity: search, and filters by type, account, category, date and amount.
 - Categories: add, rename, archive, subcategories. Monthly budgets. Month can start on day 1–28.
@@ -40,7 +49,7 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 ## Not built yet
 
 - P0 details from the spec: calculator-style amounts, "Save and add another", per-row editing in import preview,
-  selective export, period comparison and custom ranges in Insights, tablet and foldable layouts, notification digest.
+  selective export, custom ranges in Insights, tablet and foldable layouts, notification digest.
 - P1: editing split bills, loans and refunds in place (reverse and re-add), due dates, writing off a debt, and
   settling one bill rather than a person's running total. Funds: target dates, expected allowances, splitting one
   payment across funds, and marking a split bill as paid from a fund.
@@ -50,7 +59,7 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 
 ## Not verified
 
-Tested on emulators running Android 8.0 (API 26) and 16 (API 36). Not tested: physical devices, Android versions in between, TalkBack, landscape, real bank alerts, ledgers over 10,000 entries.
+Tested on emulators running Android 8.0 (API 26) and 16 (API 36). Not tested: physical devices, Android versions in between, TalkBack, real bank alerts, ledgers over 10,000 entries.
 
 ## Docs
 

@@ -95,7 +95,7 @@ class LedgerFiles(private val db: AppDatabase, private val now: () -> Long = Sys
         fun text(s: String, max: Int = 100) = need(s.length <= max)
         c.accounts.forEach { text(it.name); need(it.name.isNotBlank()); need(runCatching { java.util.Currency.getInstance(it.currency) }.isSuccess); it.maskedIdentifier?.let { m -> text(m, 40) }; ms(it.createdAt) }
         c.categories.forEach { text(it.name); need(it.name.isNotBlank()) }
-        c.entries.forEach { text(it.title, 200); text(it.notes, 4000); text(it.source, 100); text(it.idempotencyKey, 200); day(it.epochDay); ms(it.createdAt); it.occurredAt?.let(::ms) }
+        c.entries.forEach { text(it.title, 200); text(it.notes, 4000); text(it.source, 100); text(it.idempotencyKey, 5000); day(it.epochDay); ms(it.createdAt); it.occurredAt?.let(::ms) }
         c.funds.forEach { text(it.name); need(it.name.isNotBlank()); ms(it.createdAt); it.targetMinor?.let { t -> need(t in 1..Money.MAX_MINOR) } }
         c.allocations.forEach { need(it.amountMinor in -Money.MAX_MINOR..Money.MAX_MINOR); day(it.epochDay); ms(it.createdAt) }
         c.groups.forEach { text(it.name); need(it.name.isNotBlank()); it.startDay?.let(::day); it.endDay?.let(::day); ms(it.createdAt) }
@@ -103,7 +103,7 @@ class LedgerFiles(private val db: AppDatabase, private val now: () -> Long = Sys
         c.occurrences.forEach { day(it.dueDay) }
         c.reconciliations.forEach { day(it.epochDay); ms(it.createdAt); need(it.balanceMinor in -Money.MAX_MINOR..Money.MAX_MINOR) }
         c.closes.forEach { day(it.startDay); day(it.endDay); ms(it.closedAt); need(it.version > 0) }
-        c.rules.forEach { it.merchant?.let { m -> text(m) }; it.title?.let { t -> text(t, 120) }; it.accountHint?.let { h -> text(h, 40) } }
+        c.rules.forEach { it.merchant?.let { m -> text(m, 5000) }; it.title?.let { t -> text(t, 120) }; it.accountHint?.let { h -> text(h, 40) } }
         c.plans.forEach { need(it.id == 1); it.lastDay?.let(::day) }
         val accounts = c.accounts.associateBy { it.id }
         val categories = c.categories.associateBy { it.id }

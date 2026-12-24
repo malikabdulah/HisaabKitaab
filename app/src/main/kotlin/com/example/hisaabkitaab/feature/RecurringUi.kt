@@ -35,10 +35,10 @@ private const val AHEAD = 45L
 @Composable
 fun DueRow(d: DueItem, onClick: () -> Unit) {
     val days = (d.dueDay - LocalDate.now().toEpochDay()).toInt()
-    ListItem({ Text(d.item.title) }, Modifier.clickableRow(onClick), colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background),
-        supportingContent = { Text(when { days < 0 -> stringResource(R.string.overdue_since, shortDate(d.dueDay)); days == 0 -> stringResource(R.string.due_today); else -> stringResource(R.string.due_on, shortDate(d.dueDay)) },
+    FlatRow(onClick, { Text(d.item.title) },
+        supporting = { Text(when { days < 0 -> stringResource(R.string.overdue_since, shortDate(d.dueDay)); days == 0 -> stringResource(R.string.due_today); else -> stringResource(R.string.due_on, shortDate(d.dueDay)) },
             color = if (days < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
-        trailingContent = { Text(stringResource(if (d.item.income) R.string.expected_in else R.string.about, money(d.item.amountMinor)), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) })
+        trailing = { Text(stringResource(if (d.item.income) R.string.expected_in else R.string.about, money(d.item.amountMinor)), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) })
 }
 
 @Composable
@@ -66,8 +66,8 @@ fun RecurringScreen(vm: LedgerViewModel, accounts: List<AccountBalance>, categor
             }
             if (items.isNotEmpty()) item { SectionTitle(stringResource(R.string.all_regular)) }
             items(items, key = { it.id }) { r ->
-                ListItem({ Text(r.title) }, Modifier.clickableRow { editing = r to null }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background),
-                    supportingContent = { Text(if (r.status == RecurringStatus.PAUSED) stringResource(R.string.paused) else cadenceText(r.cadence, r.every)) }, trailingContent = { Text(money(r.amountMinor), style = Tabular) })
+                FlatRow({ editing = r to null }, { Text(r.title) },
+                    supporting = { Text(if (r.status == RecurringStatus.PAUSED) stringResource(R.string.paused) else cadenceText(r.cadence, r.every)) }, trailing = { Text(money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) })
             }
         }
     }
@@ -131,8 +131,8 @@ private fun RegularEditor(vm: LedgerViewModel, r: RecurringEntity?, s: Suggestio
     }, title = { Text(stringResource(if (r == null) R.string.add_regular else R.string.edit_regular)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!income, { income = false; category = null }, { Text(stringResource(R.string.bill)) }); FilterChip(income, { income = true; category = null }, { Text(stringResource(R.string.income)) }) }
-            OutlinedTextField(title, { title = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = tried && title.isBlank())
-            OutlinedTextField(amount, { amount = it.take(24) }, label = { Text(stringResource(R.string.usual_amount)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = tried && minor == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            OutlinedTextField(title, { title = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = tried && title.isBlank(), supportingText = if (tried && title.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
+            OutlinedTextField(amount, { amount = it.take(24) }, label = { Text(stringResource(R.string.usual_amount)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = tried && minor == null, supportingText = if (tried) amountProblem(amount)?.let { { Text(it) } } else null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Picker(stringResource(R.string.category), options, options.find { it.id == category }, { it.name }, tried && options.none { it.id == category }) { category = it.id }
             DateButton(stringResource(R.string.next_due, shortDate(next)), next) { next = it }
             Picker(stringResource(R.string.repeats), Cadence.entries, cadence, { stringResource(when (it) { Cadence.WEEKLY -> R.string.weeks; Cadence.MONTHLY -> R.string.months; Cadence.YEARLY -> R.string.years }) }, false) { cadence = it }

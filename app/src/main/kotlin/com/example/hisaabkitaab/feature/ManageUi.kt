@@ -100,7 +100,7 @@ fun AccountScreen(vm: LedgerViewModel, a: AccountBalance, pendingDrafts: Int, sn
                 SectionTitle(stringResource(R.string.activity))
             }
             if (rows?.isEmpty() == true) item { Empty(stringResource(R.string.no_activity)) }
-            items(rows.orEmpty(), key = { it.id }) { EntryRow(it, onOpen) }
+            items(rows.orEmpty(), key = { it.id }) { EntryRow(it, onOpen, withinAccount = a.name) }
         }
     }
     if (renaming) NameDialog(R.string.rename, a.name, { renaming = false }) { vm.renameAccount(a.id, it) }
@@ -135,7 +135,7 @@ private fun CheckBalanceDialog(vm: LedgerViewModel, a: AccountBalance, pendingDr
             DateButton(stringResource(R.string.date_value, shortDate(day)), day, today) { day = it }
             recorded?.let { Text(stringResource(R.string.recorded_value, money(if (card) -it else it))) }
             OutlinedTextField(actual, { actual = it.take(24) }, label = { Text(stringResource(if (card) R.string.actual_owed else R.string.actual_balance)) }, prefix = { Text("Rs. ") }, singleLine = true,
-                isError = actual.isNotBlank() && typed == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                isError = actual.isNotBlank() && typed == null, supportingText = (Money.parseSigned(actual) as? Money.ParseResult.Invalid)?.takeIf { actual.isNotBlank() }?.let { { Text(stringResource(amountError(it.reason))) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             if (difference == 0L) Text(stringResource(R.string.balances_match), color = MaterialTheme.colorScheme.primary)
             if (difference != null && difference != 0L) {
                 // Phrase in terms of what the user typed, which for a card is the amount owed.
@@ -199,7 +199,10 @@ fun FilterDialog(f: ActivityFilter, accounts: List<AccountBalance>, categories: 
     var min by remember { mutableStateOf(f.min?.let(Money::toInput).orEmpty()) }
     var max by remember { mutableStateOf(f.max?.let(Money::toInput).orEmpty()) }
     fun amount(s: String) = if (s.isBlank()) null else (Money.parse(s) as? Money.ParseResult.Ok)?.minor
-    val valid = (min.isBlank() || amount(min) != null) && (max.isBlank() || amount(max) != null)
+    val low = amount(min); val high = amount(max)
+    val amountsCrossed = low != null && high != null && low > high
+    val datesCrossed = from.let { a -> to.let { b -> a != null && b != null && a > b } }
+    val valid = (min.isBlank() || low != null) && (max.isBlank() || high != null) && !amountsCrossed && !datesCrossed
     val any = stringResource(R.string.any)
     val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     AlertDialog(close, { TextButton({ apply(f.copy(accountId = account, categoryId = category, from = from, to = to, min = amount(min), max = amount(max))); close() }, enabled = valid) { Text(stringResource(R.string.apply)) } },
@@ -209,8 +212,10 @@ fun FilterDialog(f: ActivityFilter, accounts: List<AccountBalance>, categories: 
                 Picker(stringResource(R.string.category), listOf<String?>(null) + categories.map { it.id }, category, { id -> categories.find { it.id == id }?.name ?: any }, false) { category = it }
                 DateButton(stringResource(R.string.from_date, from?.let(::shortDate) ?: any), from) { from = it }
                 DateButton(stringResource(R.string.to_date, to?.let(::shortDate) ?: any), to) { to = it }
-                OutlinedTextField(min, { min = it.take(24) }, label = { Text(stringResource(R.string.min_amount)) }, singleLine = true, keyboardOptions = number)
-                OutlinedTextField(max, { max = it.take(24) }, label = { Text(stringResource(R.string.max_amount)) }, singleLine = true, keyboardOptions = number)
+                OutlinedTextField(min, { min = it.take(24) }, label = { Text(stringResource(R.string.min_amount)) }, singleLine = true, isError = optionalProblem(min) != null, supportingText = optionalProblem(min)?.let { { Text(it) } }, keyboardOptions = number)
+                OutlinedTextField(max, { max = it.take(24) }, label = { Text(stringResource(R.string.max_amount)) }, singleLine = true, isError = optionalProblem(max) != null || amountsCrossed,
+                    supportingText = (optionalProblem(max) ?: if (amountsCrossed) stringResource(R.string.err_range) else null)?.let { { Text(it) } }, keyboardOptions = number)
+                if (datesCrossed) Text(stringResource(R.string.err_dates), color = MaterialTheme.colorScheme.error)
             }
         })
 }

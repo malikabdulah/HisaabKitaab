@@ -97,7 +97,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                 if (kind == MoreKind.REFUND) {
                     refund?.let { r ->
                         Text(stringResource(R.string.refund_of, r.title), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.refund_remaining, formatPkr(r.remaining)))
+                        Text(stringResource(R.string.refund_remaining, money(r.remaining)))
                         if (start.refund == null) TextButton({ refund = null }) { Text(stringResource(R.string.refund_change)) }
                     } ?: RefundChoice(vm, unlinked, { unlinked = it }) { refund = it; if (start.draft == null) amount = Money.toInput(it.remaining) }
                     ask(stringResource(R.string.err_refund_choose), tried && refund == null && !unlinked)
@@ -114,7 +114,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                     names.forEachIndexed { i, n ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(n, Modifier.weight(1f))
-                            if (mode == SplitMode.EQUAL) split?.let { Text(formatPkr(it.others[i]), style = Tabular) }
+                            if (mode == SplitMode.EQUAL) split?.let { Text(formatPkr(it.others[i]), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) }
                             else OutlinedTextField(values[i], { values[i] = it.take(16) }, Modifier.width(140.dp), singleLine = true, label = { Text(stringResource(if (mode == SplitMode.PERCENT) R.string.percent else R.string.amount)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                             IconButton({ names.removeAt(i); values.removeAt(i) }) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_person, n)) }
@@ -140,7 +140,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                         PersonChips(people.filter { when (kind) { MoreKind.GOT_BACK -> it.owesMe > 0; MoreKind.PAID_BACK -> it.iOwe > 0; else -> true } }, listOf(person.trim())) { person = it }
                     } else Text(start.person.name, style = MaterialTheme.typography.titleMedium)
                     if (owed != null && person.isNotBlank()) {
-                        val text = stringResource(if (kind == MoreKind.GOT_BACK) R.string.owes_you else R.string.you_owe, formatPkr(owed))
+                        val text = stringResource(if (kind == MoreKind.GOT_BACK) R.string.owes_you else R.string.you_owe, money(owed))
                         Text(text, color = if (minor != null && minor > owed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -177,14 +177,14 @@ private fun RefundChoice(vm: LedgerViewModel, unlinked: Boolean, onUnlinked: (Bo
     val recent by remember { vm.refundable() }.collectAsStateWithLifecycle(emptyList())
     var pickedId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pickedId) { pickedId?.let { id -> vm.refundTarget(id)?.let(onPick) } }
-    if (!unlinked) Picker(stringResource(R.string.refund_for), recent, null, { "${it.title.ifBlank { it.categoryName.orEmpty() }} · ${formatPkr(it.amountMinor)} · ${shortDate(it.epochDay)}" }, false) { pickedId = it.id }
+    if (!unlinked) Picker(stringResource(R.string.refund_for), recent, null, { "${it.title.ifBlank { it.categoryName.orEmpty() }} · ${money(it.amountMinor)} · ${shortDate(it.epochDay)}" }, false) { pickedId = it.id }
     Row(Modifier.fillMaxWidth().clickableRow { onUnlinked(!unlinked) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(unlinked, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.refund_unlinked)) }
 }
 
 @Composable
-fun PersonRow(p: PersonBalance, onClick: () -> Unit) = ListItem({ Text(p.name) }, Modifier.clickableRow(onClick), colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background),
-    supportingContent = { Column {
+fun PersonRow(p: PersonBalance, onClick: () -> Unit) = FlatRow(onClick, { Text(p.name) },
+    supporting = { Column {
         if (p.owesMe > 0) Text(stringResource(R.string.owes_you, money(p.owesMe)), color = MaterialTheme.colorScheme.primary)
         if (p.iOwe > 0) Text(stringResource(R.string.you_owe, money(p.iOwe)))
         if (p.owesMe == 0L && p.iOwe == 0L) Text(stringResource(if (p.archived) R.string.archived else R.string.settled))

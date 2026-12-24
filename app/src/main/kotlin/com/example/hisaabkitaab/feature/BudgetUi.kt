@@ -16,10 +16,7 @@ import com.example.hisaabkitaab.data.local.*
 fun BudgetRow(b: BudgetProgress, onClick: () -> Unit) {
     val left = b.limitMinor - b.spentMinor
     Column(Modifier.fillMaxWidth().clickableRow(onClick).padding(vertical = 8.dp), Arrangement.spacedBy(6.dp)) {
-        Row {
-            Text(b.name ?: stringResource(R.string.overall_spending), Modifier.weight(1f))
-            Text(stringResource(R.string.budget_progress, money(b.spentMinor), money(b.limitMinor)), style = MaterialTheme.typography.bodyMedium.merge(Tabular))
-        }
+        LabelledAmount(b.name ?: stringResource(R.string.overall_spending), stringResource(R.string.budget_progress, money(b.spentMinor), money(b.limitMinor)))
         LinearProgressIndicator({ (b.spentMinor.toFloat() / b.limitMinor).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(8.dp),
             color = if (left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, drawStopIndicator = {})
         Text(stringResource(if (left < 0) R.string.budget_over else R.string.budget_left, money(Math.abs(left))), style = MaterialTheme.typography.bodyMedium,

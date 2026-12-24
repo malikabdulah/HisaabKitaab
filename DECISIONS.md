@@ -47,3 +47,6 @@
 | 42 | Every read of an incoming intent's extras is wrapped against BadParcelableException | A hostile app could otherwise crash the app on launch by planting an unknown class in the intent. |
 | 43 | The app clears its taskAffinity | Stops another app from reparenting a phishing activity into Hisaab Kitaab's task (StrandHogg). |
 | 44 | Backup restore bounds dates, text length, currency and key uniqueness before writing | A tampered file is refused as invalid, never left to a database constraint to reject mid-restore. |
+| 45 | Restore limits are wider than anything the app can create, and a device test proves it | A backup the app itself refuses is the worst failure a finance app can have. |
+| 46 | CSV columns may hold some unreadable dates; with any present, day-first and month-first are both offered | One typo should not block a file, but the date order is still never guessed. |
+| 47 | Releases are signed on the owner's computer and the signed APK is committed; CI only publishes it | The signing key never leaves that computer. Updates need the same key. |

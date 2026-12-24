@@ -66,6 +66,15 @@
     <string name="err_amount_precise">Use at most two decimal places.</string>
     <string name="err_amount_large">That amount is too large.</string>
     <string name="err_amount_invalid">Enter a valid amount above zero.</string>
+    <string name="err_amount_negative">Enter the amount without a minus sign. Expense, Income or Transfer already says which way the money went.</string>
+    <string name="trend_title">Last 6 months</string>
+    <string name="trend_month">%1$s. Income %2$s. Personal spending %3$s.</string>
+    <string name="amount_share">%1$s · %2$s%%</string>
+    <string name="per_day_budget">The daily figure is held down by your overall budget.</string>
+    <string name="err_range">The maximum is below the minimum.</string>
+    <string name="err_dates">The end date is before the start date.</string>
+    <string name="future_date">This date is in the future. The amount still counts in your balance from now.</string>
+    <string name="opening_help_bank">Optional. Use a minus sign if the account is overdrawn. This is your own figure; no bank is connected.</string>
     <string name="err_choose">Choose one.</string>
     <string name="err_name">Enter a name.</string>
     <string name="err_same_account">Choose two different accounts.</string>

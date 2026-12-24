@@ -101,6 +101,7 @@ private fun RuleEditor(vm: LedgerViewModel, r: RuleEntity?, accounts: List<Accou
                 OutlinedTextField(merchant, { merchant = it.take(60) }, label = { Text(stringResource(R.string.rule_merchant)) }, singleLine = true)
                 Row(Modifier.fillMaxWidth().clickableRow { prefix = !prefix }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(prefix, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.rule_prefix)) }
                 OutlinedTextField(min, { min = it.take(24) }, label = { Text(stringResource(R.string.min_amount)) }, singleLine = true, isError = !rangeOk, keyboardOptions = number)
+                (optionalProblem(min) ?: optionalProblem(max) ?: if (!rangeOk) stringResource(R.string.err_range) else null)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 OutlinedTextField(max, { max = it.take(24) }, label = { Text(stringResource(R.string.max_amount)) }, singleLine = true, isError = !rangeOk, keyboardOptions = number)
             }
             Text(stringResource(R.string.rule_then), style = MaterialTheme.typography.titleSmall)

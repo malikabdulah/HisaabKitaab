@@ -1,4 +1,4 @@
 <resources>
     <color name="brand">#17684E</color>
-    <color name="widget_bg">#FFFFFF</color><color name="widget_text">#18241E</color><color name="widget_muted">#56635B</color><color name="widget_button">#D5EBE0</color><color name="widget_button_text">#073526</color>
+    <color name="window_bg">#F6F7F4</color><color name="widget_bg">#FFFFFF</color><color name="widget_text">#18241E</color><color name="widget_muted">#56635B</color><color name="widget_button">#D5EBE0</color><color name="widget_button_text">#073526</color>
 </resources>

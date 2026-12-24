@@ -17,10 +17,11 @@ enum class DateStyle(vararg patterns: String) {
     fun parse(raw: String): LocalDate? {
         // Notion appends times ("December 5, 2026 3:00 PM") and ranges ("A → B"); the first date is used.
         val text = raw.substringBefore('→').trim().replace(TIME, "")
-        for (f in formats) try { return LocalDate.parse(text, f) } catch (_: DateTimeParseException) { }
+        for (f in formats) try { return LocalDate.parse(text, f).takeIf { it.year in YEARS } } catch (_: DateTimeParseException) { }
         return null
     }
-    private companion object { val TIME = Regex("""[T ]\d{1,2}:\d{2}.*$""") }
+    /** The date picker's range. A mistyped year such as 3024 would otherwise reach the ledger and make backups unrestorable. */
+    private companion object { val YEARS = 1900..2100; val TIME = Regex("""[T ]\d{1,2}:\d{2}.*$""") }
 }
 
 data class ColumnMapping(val amount: Int, val date: Int, val title: Int?, val category: Int?, val account: Int?, val notes: Int?)
@@ -43,10 +44,19 @@ object ImportPlanner {
             find("Payment", "Account", "Payment Method", "Wallet"), find("Notes", "Note"))
     }
 
-    /** Styles able to read every non-blank date. More than one result means the user must choose. */
+    /**
+     * Styles that could be this column's. A few unreadable dates do not spoil a file; those rows are reported instead.
+     * More than one result means the user must choose, and with bad dates present day-first and month-first always both count.
+     */
     fun dateStyles(rows: List<List<String>>, column: Int): List<DateStyle> {
         val values = rows.mapNotNull { it.getOrNull(column)?.takeIf(String::isNotBlank) }.distinct()
-        return if (values.isEmpty()) emptyList() else DateStyle.entries.filter { s -> values.all { s.parse(it) != null } }
+        val read = DateStyle.entries.associateWith { s -> values.count { s.parse(it) != null } }
+        val most = read.values.max()
+        if (most * 2 <= values.size) return emptyList() // Mostly not dates, so probably the wrong column.
+        val best = read.filterValues { it == most }.keys
+        val slashed = setOf(DateStyle.DAY_FIRST, DateStyle.MONTH_FIRST)
+        val unsure = if (most < values.size && best.any { it in slashed }) read.filter { (s, n) -> s in slashed && n > 0 }.keys else emptySet()
+        return DateStyle.entries.filter { it in best || it in unsure }
     }
 
     fun plan(rows: List<List<String>>, m: ColumnMapping, style: DateStyle, kind: String): ImportPlan {

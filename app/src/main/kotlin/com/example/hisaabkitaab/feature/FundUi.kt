@@ -36,11 +36,11 @@ private fun fundError(r: FundResult) = when (r) {
 
 @Composable
 private fun AmountField(value: String, label: Int, error: Boolean, onChange: (String) -> Unit) = OutlinedTextField(value, { onChange(it.take(24)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(label)) },
-    prefix = { Text("Rs. ") }, singleLine = true, isError = error, supportingText = if (error) ({ Text(stringResource(R.string.err_amount_invalid)) }) else null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+    prefix = { Text("Rs. ") }, singleLine = true, isError = error, supportingText = if (error) ({ Text(amountProblem(value) ?: stringResource(R.string.err_amount_invalid)) }) else null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
 
 @Composable
 fun FundRow(f: FundBalance, onClick: () -> Unit) = Column(Modifier.fillMaxWidth().clickableRow(onClick).padding(vertical = 10.dp), Arrangement.spacedBy(6.dp)) {
-    Row { Text(f.name, Modifier.weight(1f)); Text(money(f.balanceMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) }
+    LabelledAmount(f.name, money(f.balanceMinor))
     if (f.archived) Text(stringResource(R.string.archived), style = MaterialTheme.typography.bodyMedium)
     else if (f.kind == FundKind.HELD) Text(stringResource(R.string.held_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     f.targetMinor?.let { t ->
@@ -106,7 +106,7 @@ fun FundScreen(vm: LedgerViewModel, f: FundBalance, all: List<FundBalance>, free
             items(allocations, key = { it.id }) { a ->
                 Row(Modifier.padding(vertical = 6.dp)) {
                     Column(Modifier.weight(1f)) { Text(stringResource(if (a.moveId != null) R.string.moved else if (a.amountMinor > 0) R.string.was_set_aside else R.string.was_taken_out)); Text(shortDate(a.epochDay), style = MaterialTheme.typography.bodySmall) }
-                    Text((if (a.amountMinor < 0) "−" else "+") + money(Math.abs(a.amountMinor)), style = Tabular)
+                    Text((if (a.amountMinor < 0) "−" else "+") + money(Math.abs(a.amountMinor)), style = MaterialTheme.typography.bodyLarge.merge(Tabular))
                 }
             }
             if (rows.isNotEmpty()) item { SectionTitle(stringResource(R.string.activity)) }
@@ -153,6 +153,7 @@ fun PlanCard(p: PlanView, onClick: () -> Unit) = Card(onClick, Modifier.fillMaxW
             Column(Modifier.weight(1f)) { Text(stringResource(R.string.per_day), color = MaterialTheme.colorScheme.onSurfaceVariant); Text(money(p.plan.daily), style = MaterialTheme.typography.titleMedium.merge(Tabular)) }
         }
         if (p.plan.shortfall > 0) Text(stringResource(R.string.shortfall, money(p.plan.shortfall)), color = MaterialTheme.colorScheme.error)
+        if (p.plan.limitedByBudget) Text(stringResource(R.string.per_day_budget), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(pluralStringResource(R.plurals.days_left, p.plan.days, p.plan.days, shortDate(p.lastDay)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.see_calculation), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     }
@@ -162,7 +163,7 @@ fun PlanCard(p: PlanView, onClick: () -> Unit) = Card(onClick, Modifier.fillMaxW
 fun PlanScreen(vm: LedgerViewModel, p: PlanView, onRegular: () -> Unit, back: () -> Unit) {
     var extra by rememberSaveable { mutableStateOf(p.setting.extraReserveMinor.takeIf { it > 0 }?.let(Money::toInput).orEmpty()) }
     val parsed = if (extra.isBlank()) 0L else (Money.parse(extra) as? Money.ParseResult.Ok)?.minor
-    @Composable fun line(label: Int, v: Long, minus: Boolean = true) = Row(Modifier.fillMaxWidth()) { Text(stringResource(label), Modifier.weight(1f)); Text((if (minus) "− " else "") + money(v), style = Tabular) }
+    @Composable fun line(label: Int, v: Long, minus: Boolean = true) = LabelledAmount(stringResource(label), (if (minus) "− " else "") + money(v))
     SubScreen(stringResource(R.string.available_to_spend), back) { inner ->
         Column(Modifier.padding(inner).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             line(R.string.recorded_balance, p.inputs.liquid, false)

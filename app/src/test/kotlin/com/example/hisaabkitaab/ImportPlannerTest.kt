@@ -35,4 +35,20 @@ NoDate,10,,Food,Cash,Dec"""))
         assertNull(DateStyle.DAY_FIRST.parse("31/02/2026"))
     }
     @Test fun missingColumnsAreNotGuessed() = assertNull(ImportPlanner.suggest(listOf("Name", "Month")))
+
+    @Test fun impossibleYearsAreRefused() {
+        listOf("3024-05-01", "0024-05-01", "1899-12-31", "2101-01-01").forEach { assertEquals(it, null, DateStyle.ISO.parse(it)) }
+        listOf("1900-01-01", "2100-12-31", "2024-02-29").forEach { assertEquals(it, it, DateStyle.ISO.parse(it).toString()) }
+        assertEquals(null, DateStyle.ISO.parse("2023-02-29"))
+    }
+    @Test fun oneBadDateDoesNotSpoilTheFile() {
+        fun styles(vararg d: String) = ImportPlanner.dateStyles(d.map { listOf(it) }, 0)
+        assertEquals(listOf(DateStyle.ISO), styles("2026-12-01", "2026-12-02", "2026-02-30", "3024-01-01", "2026-12-05"))
+        assertEquals(listOf(DateStyle.DAY_FIRST), styles("13/12/2026", "05/12/2026"))
+        // Never guessed: a bad date may be the only clue that the order is the other way round.
+        assertEquals(listOf(DateStyle.DAY_FIRST, DateStyle.MONTH_FIRST), styles("13/12/2026", "05/12/2026", "06/12/2026", "31/31/2026"))
+        assertEquals(emptyList<DateStyle>(), styles("tea", "milk", "2026-12-01")); assertEquals(emptyList<DateStyle>(), styles())
+        val plan = ImportPlanner.plan(listOf(listOf("5", "2026-12-01"), listOf("5", "2026-02-30"), listOf("-5", "2026-12-01"), listOf("0", "2026-12-01")), ColumnMapping(0, 1, null, null, null, null), DateStyle.ISO, "EXPENSE")
+        assertEquals(1, plan.valid.size); assertEquals(listOf(3 to RowProblem.DATE, 4 to RowProblem.AMOUNT, 5 to RowProblem.AMOUNT), plan.invalid)
+    }
 }

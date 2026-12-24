@@ -19,10 +19,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.core.money.formatPkr
 import com.example.hisaabkitaab.core.time.Period
@@ -65,13 +68,12 @@ private val Pad = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom =
 }
 
 @Composable private fun Metric(label: String, minor: Long, modifier: Modifier = Modifier) = Column(modifier) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(label, style = MaterialTheme.typography.bodyMedium)
     Text(money(minor), style = MaterialTheme.typography.titleMedium.merge(Tabular), fontWeight = FontWeight.SemiBold)
 }
 
-@Composable private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Card(
-    Modifier.fillMaxWidth().clip(CardDefaults.shape).then(modifier), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest),
-    border = CardDefaults.outlinedCardBorder(),
+@Composable private fun Panel(modifier: Modifier = Modifier, colors: CardColors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), border: androidx.compose.foundation.BorderStroke? = CardDefaults.outlinedCardBorder(), content: @Composable ColumnScope.() -> Unit) = Card(
+    Modifier.fillMaxWidth().clip(CardDefaults.shape).then(modifier), colors = colors, border = border,
 ) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), content = content) }
 
 @Composable
@@ -80,20 +82,23 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, toReview: Period?, onReviewMon
     LazyColumn(Modifier.fillMaxSize(), contentPadding = Pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { PeriodPicker(o.period, vm::shiftPeriod) }
         item {
-            Panel {
+            val c = MaterialTheme.colorScheme
+            val dark = c.background.luminance() < .5f
+            // The one strong block of brand colour, so the main figure is found first.
+            Panel(colors = CardDefaults.cardColors(if (dark) c.primaryContainer else c.primary, if (dark) c.onPrimaryContainer else c.onPrimary), border = null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.recorded_balance), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.recorded_balance), Modifier.weight(1f))
                     val hidden = LocalHideAmounts.current
                     IconButton(onHide) { Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts)) }
                 }
-                Text(money(o.liquid), fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, style = Tabular)
+                Text(money(o.liquid), style = MaterialTheme.typography.headlineLarge.merge(Tabular), fontWeight = FontWeight.SemiBold)
                 if (o.owed != 0L) Text(stringResource(R.string.card_owed, money(o.owed)), style = MaterialTheme.typography.bodyMedium)
-                HorizontalDivider()
+                HorizontalDivider(color = LocalContentColor.current.copy(alpha = .25f))
                 Row(Modifier.fillMaxWidth()) {
                     Metric(stringResource(R.string.income), o.totals.income, Modifier.weight(1f))
                     Metric(stringResource(R.string.personal_spending), o.totals.spending, Modifier.weight(1f))
                 }
-                Text(stringResource(R.string.balance_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.balance_note), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (toReview != null) item {
@@ -133,6 +138,24 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, toReview: Period?, onReviewMon
     }
 }
 
+/** A tappable list row whose text lines up with the headings and cards around it. */
+@Composable
+fun FlatRow(onClick: () -> Unit, title: @Composable () -> Unit, supporting: @Composable (() -> Unit)? = null, leading: @Composable (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null) =
+    Row(Modifier.fillMaxWidth().clickableRow(onClick).heightIn(min = 56.dp).padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        leading?.invoke()
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            ProvideTextStyle(MaterialTheme.typography.bodyLarge, title)
+            if (supporting != null) CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { ProvideTextStyle(MaterialTheme.typography.bodyMedium, supporting) }
+        }
+        if (trailing != null) Box(Modifier.widthIn(max = 200.dp)) { trailing() }
+    }
+
+/** A label and a figure. They share a line when they fit, and stack rather than break words when they do not. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LabelledAmount(label: String, amount: String, style: TextStyle = MaterialTheme.typography.bodyLarge) = FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(2.dp)) {
+    Text(label, Modifier.padding(end = 12.dp), style = style); Text(amount, style = style.merge(Tabular)) }
+
 @Composable
 fun typeLabel(t: EntryType) = stringResource(when (t) {
     EntryType.OPENING -> R.string.type_opening; EntryType.EXPENSE -> R.string.expense; EntryType.INCOME -> R.string.income
@@ -149,23 +172,19 @@ fun signOf(r: ActivityRow) = when (r.type) {
 }
 
 @Composable
-fun EntryRow(r: ActivityRow, onOpen: (ActivityRow) -> Unit, showDate: Boolean = true) {
+fun EntryRow(r: ActivityRow, onOpen: (ActivityRow) -> Unit, showDate: Boolean = true, /** On an account's own page its name is not repeated. */ withinAccount: String? = null) {
     val sign = signOf(r)
     val type = typeLabel(r.type)
     val title = r.title.ifBlank { r.categoryName ?: type }
-    ListItem(
-        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(listOfNotNull(type.takeIf { it != title }, r.people, r.accountNames,
-            if (showDate) shortDate(r.epochDay) else null).joinToString(" · ")) },
-        leadingContent = { Icon(when (r.type) {
+    val moneyIn = r.type == EntryType.INCOME || r.type == EntryType.REFUND
+    FlatRow({ onOpen(r) }, { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supporting = { Text(listOfNotNull(if (showDate) shortDate(r.epochDay) else null, type.takeIf { it != title }, r.people, r.accountNames.takeIf { it != withinAccount }).joinToString(" · ")) },
+        leading = { Box(Modifier.size(40.dp).background(if (moneyIn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, CircleShape), Alignment.Center) { Icon(when (r.type) {
             EntryType.EXPENSE -> Icons.AutoMirrored.Outlined.ReceiptLong; EntryType.INCOME -> Icons.Outlined.Payments
             EntryType.TRANSFER, EntryType.CARD_PAYMENT -> Icons.Outlined.SwapHoriz
-            EntryType.REFUND -> Icons.Outlined.Replay; EntryType.OPENING, EntryType.ADJUSTMENT -> Icons.Outlined.Tune; else -> Icons.Outlined.Group }, null) },
-        trailingContent = { Text(sign + money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular),
-            color = if (r.type == EntryType.INCOME || r.type == EntryType.REFUND) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
-        colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background),
-        modifier = Modifier.clickableRow { onOpen(r) },
-    )
+            EntryType.REFUND -> Icons.Outlined.Replay; EntryType.OPENING, EntryType.ADJUSTMENT -> Icons.Outlined.Tune; else -> Icons.Outlined.Group }, null, Modifier.size(20.dp), if (moneyIn) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) } },
+        trailing = { Text(sign + money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular), textAlign = TextAlign.End,
+            color = if (moneyIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) })
 }
 
 @Composable
@@ -237,7 +256,7 @@ fun WalletsScreen(o: Overview?, checks: Map<String, ReconciliationState>, people
 }
 
 @Composable
-fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgress>, events: List<EventTotal>, onReviewMonth: () -> Unit, onEvent: (String) -> Unit, onAddEvent: () -> Unit, onBudget: (BudgetProgress?) -> Unit) {
+fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgress>, trend: List<MonthBar>, events: List<EventTotal>, onReviewMonth: () -> Unit, onEvent: (String) -> Unit, onAddEvent: () -> Unit, onBudget: (BudgetProgress?) -> Unit) {
     if (o == null) return Loading()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = Pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { PeriodPicker(o.period, vm::shiftPeriod) }
@@ -246,6 +265,10 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
             Row { Metric(stringResource(R.string.cash_in), o.totals.inflow, Modifier.weight(1f)); Metric(stringResource(R.string.cash_out), o.totals.outflow, Modifier.weight(1f)) }
             Text(stringResource(R.string.cashflow_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } }
+        if (trend.any { it.income > 0 || it.spending > 0 }) item { Panel {
+            Text(stringResource(R.string.trend_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            TrendChart(trend, o.period) { vm.period.value = it }
+        } }
         item { OutlinedButton(onReviewMonth, Modifier.fillMaxWidth()) { Text(stringResource(R.string.monthly_review)) } }
         item { SectionTitle(stringResource(R.string.budgets)) }
         if (budgets.isEmpty()) item { Text(stringResource(R.string.no_budgets), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -253,11 +276,13 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
         item { FilledTonalButton({ onBudget(null) }) { Text(stringResource(R.string.set_budget)) } }
         item { SectionTitle(stringResource(R.string.spending_by_category)) }
         if (o.categories.isEmpty()) item { Empty(stringResource(R.string.no_spending)) }
-        val max = o.categories.maxOfOrNull { it.totalMinor }?.coerceAtLeast(1) ?: 1
+        // Bars show the share of everything spent. A category with more refunds than spending has no share.
+        val spent = o.categories.sumOf { maxOf(0, it.totalMinor) }.coerceAtLeast(1)
         items(o.categories, key = { it.categoryId }) { c ->
             Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp)) {
-                Row { Text(c.name, Modifier.weight(1f)); Text(money(c.totalMinor), style = Tabular) }
-                LinearProgressIndicator({ (c.totalMinor.coerceAtLeast(0).toFloat() / max) }, Modifier.fillMaxWidth().height(8.dp), drawStopIndicator = {})
+                val share = maxOf(0, c.totalMinor).toDouble() / spent
+                LabelledAmount(c.name, if (c.totalMinor <= 0) money(c.totalMinor) else stringResource(R.string.amount_share, money(c.totalMinor), if (share < .01) "<1" else "${Math.round(share * 100)}"))
+                LinearProgressIndicator({ share.toFloat() }, Modifier.fillMaxWidth().height(8.dp), drawStopIndicator = {})
             }
         }
         item { SectionTitle(stringResource(R.string.events)); Text(stringResource(R.string.events_help), color = MaterialTheme.colorScheme.onSurfaceVariant) }

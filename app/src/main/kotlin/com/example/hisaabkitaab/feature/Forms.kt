@@ -52,8 +52,13 @@ fun Modifier.clickableRow(onClick: () -> Unit) = clickable(role = Role.Button, o
 
 internal fun amountError(r: Money.Reason) = when (r) {
     Money.Reason.EMPTY -> R.string.err_amount_empty; Money.Reason.TOO_PRECISE -> R.string.err_amount_precise
-    Money.Reason.TOO_LARGE -> R.string.err_amount_large; else -> R.string.err_amount_invalid
+    Money.Reason.TOO_LARGE -> R.string.err_amount_large; Money.Reason.NEGATIVE -> R.string.err_amount_negative; else -> R.string.err_amount_invalid
 }
+/** Why [text] is not a usable amount, or null when it is. */
+@Composable internal fun amountProblem(text: String): String? = (Money.parse(text) as? Money.ParseResult.Invalid)?.let { stringResource(amountError(it.reason)) }
+/** The same, for a field that may be left blank. */
+@Composable internal fun optionalProblem(text: String): String? = if (text.isBlank()) null else amountProblem(text)
+
 internal fun failure(r: CommandResult) = if (r is CommandResult.Dependent) R.string.err_dependent else when ((r as? CommandResult.Invalid)?.error) {
     LedgerError.EXCEEDS_OUTSTANDING -> R.string.err_exceeds; LedgerError.EXCEEDS_FUND -> R.string.err_exceeds_fund
     LedgerError.SAME_ACCOUNT -> R.string.err_same_account; LedgerError.WRONG_ACCOUNT_KIND -> R.string.err_account_kind
@@ -166,11 +171,12 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                 Checkbox(rememberAccount, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.remember_account, accounts.find { it.id == from }?.name.orEmpty(), draft.accountHint)) }
             if (type == AddType.TRANSFER) {
                 OutlinedTextField(fee, { fee = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.fee_optional)) }, prefix = { Text("Rs. ") }, singleLine = true,
-                    isError = feeMinor == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = if (feeMinor == null) ({ Text(stringResource(R.string.err_amount_invalid)) }) else null)
+                    isError = feeMinor == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = if (feeMinor == null) ({ Text(optionalProblem(fee) ?: stringResource(R.string.err_amount_invalid)) }) else null)
                 if (feeMinor != null && feeMinor > 0) Picker(stringResource(R.string.fee_category), categories.filter { it.direction == CategoryDirection.EXPENSE }, categories.find { it.id == feeCategory }, { it.name }, false) { feeCategory = it.id }
             }
             if (type == AddType.EXPENSE && !held) EventPick(events, event) { event = it }
             OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
+            if (epochDay > LocalDate.now().toEpochDay()) Text(stringResource(R.string.future_date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton({ pickDate = true }) { Text(stringResource(R.string.date_value, LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))) }
         }
             // Pinned below the scrolling fields so Save stays reachable above the keyboard.
@@ -211,20 +217,21 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
-    val isZero = opening.isBlank() || opening.trim().toBigDecimalOrNull()?.signum() == 0
-    val parsed = Money.parse(opening)
+    // A bank account can be overdrawn and a card can be in credit; cash and wallets cannot go below zero.
+    val signed = kind == AccountKind.BANK || kind == AccountKind.CREDIT_CARD
+    val parsed = if (opening.isBlank()) Money.ParseResult.Ok(0) else Money.parseSigned(opening).let { if (!signed && it is Money.ParseResult.Ok && it.minor < 0) Money.ParseResult.Invalid(Money.Reason.NEGATIVE) else it }
     Column(modifier, Arrangement.spacedBy(12.dp)) {
         Picker(stringResource(R.string.account_type), AccountKind.entries.filter { it.isUserAccount }, kind, { kindLabel(it) }, false) { if (name == cash) name = ""; kind = it }
         OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.account_name)) }, singleLine = true,
             isError = tried && name.isBlank(), supportingText = if (tried && name.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
-        val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried && !isZero }
+        val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
         OutlinedTextField(opening, { opening = it.take(24) }, Modifier.fillMaxWidth(), prefix = { Text("Rs. ") }, singleLine = true, isError = bad != null,
             label = { Text(stringResource(if (kind == AccountKind.CREDIT_CARD) R.string.amount_owed_now else R.string.balance_now)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = { Text(stringResource(bad?.let { amountError(it.reason) } ?: R.string.opening_help)) })
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = { Text(stringResource(bad?.let { amountError(it.reason) } ?: if (kind == AccountKind.BANK) R.string.opening_help_bank else R.string.opening_help)) })
         error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         Button({
             tried = true; error = null
-            val minor = if (isZero) 0L else (parsed as? Money.ParseResult.Ok)?.minor
+            val minor = (parsed as? Money.ParseResult.Ok)?.minor
             if (minor != null && name.isNotBlank()) {
                 saving = true
                 vm.createAccount(name, kind, minor) { saving = false; if (it is CommandResult.Success) onSaved() else error = failure(it) }

@@ -14,16 +14,18 @@ class MoneyAndPeriodTest {
         assertEquals(Ok(123456700), Money.parse("12,34,567"))
         assertEquals(Ok(10), Money.parse("0.1"))
         assertEquals(Ok(150), Money.parse("1.5000"))
+        assertEquals(Ok(50), Money.parse(".5")); assertEquals(Ok(500), Money.parse("5."))
+        assertEquals(Ok(1), Money.parse("0.01"))
         assertEquals(Ok(Money.MAX_MINOR), Money.parse("10000000000"))
     }
     @Test fun L24_rejectsBadAmounts() {
-        mapOf("" to Reason.EMPTY, "0" to Reason.NOT_POSITIVE, "-5" to Reason.MALFORMED, "1.005" to Reason.TOO_PRECISE,
+        mapOf("" to Reason.EMPTY, "0" to Reason.NOT_POSITIVE, "-5" to Reason.NEGATIVE, "−1,000" to Reason.NEGATIVE, "- 5" to Reason.NEGATIVE, "-" to Reason.MALFORMED, "--5" to Reason.MALFORMED, "-abc" to Reason.MALFORMED, "0.00" to Reason.NOT_POSITIVE, "+5" to Reason.MALFORMED, "5-" to Reason.MALFORMED, "." to Reason.MALFORMED, "1.2.3" to Reason.MALFORMED, "1 000" to Reason.MALFORMED, "1.005" to Reason.TOO_PRECISE,
             "1e5" to Reason.MALFORMED, "1,2" to Reason.MALFORMED, "10000000000.01" to Reason.TOO_LARGE,
-            "99999999999999999999" to Reason.MALFORMED).forEach { (s, r) -> assertEquals(s, Invalid(r), Money.parse(s)) }
+            "99999999999999999999" to Reason.TOO_LARGE, "999999999999999999999999" to Reason.TOO_LARGE).forEach { (s, r) -> assertEquals(s, Invalid(r), Money.parse(s)) }
     }
     @Test fun signedBalances() {
         mapOf("0" to 0L, "0.00" to 0L, "-250" to -25000L, "−1,000.5" to -100050L, "12" to 1200L).forEach { (t, v) -> assertEquals(t, Ok(v), Money.parseSigned(t)) }
-        listOf("", "-", "--5", "1.005").forEach { assertTrue(it, Money.parseSigned(it) is Invalid) }
+        listOf("", "-", "--5", "−-5", "1.005").forEach { assertTrue(it, Money.parseSigned(it) is Invalid) }
         assertEquals("1250.5", Money.toInput(125050)); assertEquals("100", Money.toInput(10000))
     }
     @Test fun L21_splitIsDeterministicAndExact() {

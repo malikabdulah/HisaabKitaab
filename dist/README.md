@@ -1,6 +1,4 @@
-# Builds
+# Download
 
-- `hisaab-kitaab-0.1.1-debug.apk` — debug build, easiest to install for testing.
-- `hisaab-kitaab-0.1.1-release.apk` — minified build, signed with the shared Android debug key (NOT a production signing key; re-sign with your own before any real release).
-
-Both run on Android 8.0+ and were tested on Android 8.0 and 16.
+`HisaabKitaab.apk` is the current release. It is also attached to the latest GitHub release, which CI publishes after the build and tests pass.
+`HisaabKitaab.apk.sha256` is its checksum. The signing key is not in this repository.

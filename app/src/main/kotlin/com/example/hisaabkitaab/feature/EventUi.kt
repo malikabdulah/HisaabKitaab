@@ -26,9 +26,9 @@ import java.util.UUID
     e.startDay != null && e.endDay != null -> "${shortDate(e.startDay)} – ${shortDate(e.endDay)}"; e.startDay != null -> shortDate(e.startDay); else -> null }
 
 @Composable
-fun EventRow(e: EventTotal, onClick: () -> Unit) = ListItem({ Text(e.name) }, Modifier.clickableRow(onClick), colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background),
-    supportingContent = { Text(listOfNotNull(if (e.archived) stringResource(R.string.archived) else null, eventDates(e), pluralStringResource(R.plurals.event_entries, e.entries, e.entries)).joinToString(" · ")) },
-    trailingContent = { Text(money(e.personal), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) })
+fun EventRow(e: EventTotal, onClick: () -> Unit) = FlatRow(onClick, { Text(e.name) },
+    supporting = { Text(listOfNotNull(if (e.archived) stringResource(R.string.archived) else null, eventDates(e), pluralStringResource(R.plurals.event_entries, e.entries, e.entries)).joinToString(" · ")) },
+    trailing = { Text(money(e.personal), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) })
 
 @Composable
 fun EventEditor(vm: LedgerViewModel, e: EventTotal?, close: () -> Unit) {
@@ -44,6 +44,7 @@ fun EventEditor(vm: LedgerViewModel, e: EventTotal?, close: () -> Unit) {
                 OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true)
                 DateButton(stringResource(R.string.from_date, s?.let { shortDate(it) } ?: any), s) { start = it }
                 DateButton(stringResource(R.string.to_date, f?.let { shortDate(it) } ?: any), f ?: s, min = s) { end = it }
+                if (s != null && f != null && s > f) Text(stringResource(R.string.err_dates), color = MaterialTheme.colorScheme.error)
             }
         })
 }
@@ -99,7 +100,7 @@ private fun EventPicker(vm: LedgerViewModel, e: EventTotal, back: () -> Unit) {
                         Text(r.title.ifBlank { r.categoryName.orEmpty() })
                         Text(listOfNotNull(shortDate(r.epochDay), r.categoryName, events.find { it.id == current && !on }?.name).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(money(r.amountMinor), style = Tabular)
+                    Text(money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular))
                 }
             }
         }

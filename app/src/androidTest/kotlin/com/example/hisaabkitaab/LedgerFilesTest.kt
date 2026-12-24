@@ -55,6 +55,22 @@ class LedgerFilesTest {
         assertEquals(listOf(BudgetEntity.OVERALL to 135_000L, "food" to 125_000L), b.map { it.scope to it.spentMinor })
         assertEquals(0L, db.data().budgets(end, end + 30).first()[0].spentMinor)
     }
+    /** Whatever the app lets someone record, its own backup must accept back. */
+    @Test fun everythingTheAppAcceptsCanBeRestored() = runBlocking {
+        val today = LocalDate.now().toEpochDay()
+        // A rule learned from the longest title, including characters that grow when normalised.
+        listOf("a".repeat(120), "\uFDFA".repeat(120)).forEachIndexed { i, t -> db.rules().save(RuleEntity("r$i", RuleEngine.normalize(t), categoryId = "food", createdAt = 1)) }
+        // One file imported and undone again and again.
+        val row = ImportEntry("k".repeat(64), EntryCommand.Expense(bank, 100, "food"), EntryDetails(day, "x".repeat(120), "n".repeat(2000)))
+        repeat(60) { val b = "batch$it"; assertEquals(1, (repo.import(listOf(row), emptyList(), b) as ImportOutcome.Done).added); assertEquals(1, repo.undoImport(b)) }
+        // The largest and smallest amounts, and the first and last dates the date picker offers.
+        repo.post(EntryCommand.Income(bank, com.example.hisaabkitaab.core.money.Money.MAX_MINOR, "income.salary"), EntryDetails(LocalDate.of(1900, 1, 1)), "max")
+        repo.post(EntryCommand.Expense(bank, 1, "food"), EntryDetails(LocalDate.of(2100, 12, 31)), "min")
+        db.recurring().save(RecurringEntity("w", "t".repeat(60), false, 1, "food", cadence = com.example.hisaabkitaab.domain.recurring.Cadence.WEEKLY, every = 12, anchorDay = today, activeFrom = today, createdAt = 1))
+        val before = files.exportCsv()
+        files.restore(files.read(files.backup(pass), pass))
+        assertEquals(before, files.exportCsv())
+    }
     @Test fun backupRestoresExactlyAndBadBackupChangesNothing() = runBlocking {
         val e = spend(1000, "food", "1", "First"); repo.correct(e, EntryCommand.Expense(bank, 2500, "travel"), EntryDetails(day, "Fixed"), "2")
         db.data().setBudget(BudgetEntity("food", 100_000, 0))
