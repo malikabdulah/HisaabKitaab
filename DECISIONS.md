@@ -50,3 +50,4 @@
 | 45 | Restore limits are wider than anything the app can create, and a device test proves it | A backup the app itself refuses is the worst failure a finance app can have. |
 | 46 | CSV columns may hold some unreadable dates; with any present, day-first and month-first are both offered | One typo should not block a file, but the date order is still never guessed. |
 | 47 | Releases are signed on the owner's computer and the signed APK is committed; CI only publishes it | The signing key never leaves that computer. Updates need the same key. |
+| 48 | The release build cannot read notifications; only debug builds can | Play Protect blocks browser downloads that declare it. Pasting and sharing cover the same need without the access. |

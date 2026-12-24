@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <!-- No INTERNET and no SMS permissions: the core app is local-only. -->
-    <!-- Lets the user pick which installed apps capture may read; no broad package access. -->
-    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
+    <!-- No INTERNET and no SMS permissions: the core app is local-only. Reading notifications is declared only in
+         src/debug, because Play Protect blocks downloaded apps that declare it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- WorkManager asks for these; the daily reminder check needs neither. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
@@ -33,14 +32,6 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
-        <!-- Exported for the system only: binding needs a signature-level permission. -->
-        <service
-            android:name=".platform.notifications.CaptureListenerService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
-        </service>
         <receiver android:name=".platform.widgets.QuickAddWidget" android:exported="false" android:label="@string/widget_quick">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_info" />

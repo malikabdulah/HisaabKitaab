@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Automatic capture. Keep in step with BuildConfig.CAPTURE. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lets the user pick which installed apps capture may read; no broad package access. -->
+    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
+    <application>
+        <!-- Exported for the system only: binding needs a signature-level permission. -->
+        <service
+            android:name="com.example.hisaabkitaab.platform.notifications.CaptureListenerService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
+    </application>
+</manifest>

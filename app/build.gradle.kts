@@ -14,12 +14,15 @@ android {
         applicationId = "com.example.hisaabkitaab" // Provisional: not a reserved identity.
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
+        // Reading notifications is left out of the download, because Play Protect blocks such apps from browsers.
+        debug { buildConfigField("boolean", "CAPTURE", "true") }
         release {
+            buildConfigField("boolean", "CAPTURE", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

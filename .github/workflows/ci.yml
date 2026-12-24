@@ -30,5 +30,7 @@ jobs:
           (cd dist && sha256sum -c HisaabKitaab.apk.sha256)
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
           "$aapt" dump badging dist/HisaabKitaab.apk | grep "versionName='$version'" > /dev/null
+          # Play Protect blocks browser downloads that declare any of these.
+          if "$aapt" dump xmltree dist/HisaabKitaab.apk --file AndroidManifest.xml | grep -E 'BIND_NOTIFICATION_LISTENER|BIND_ACCESSIBILITY|READ_SMS|RECEIVE_SMS'; then exit 1; fi
           awk -v v="## $version" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           gh release create "v$version" dist/HisaabKitaab.apk dist/HisaabKitaab.apk.sha256 --target "$GITHUB_SHA" --title "Hisaab Kitaab $version" --notes-file notes.md

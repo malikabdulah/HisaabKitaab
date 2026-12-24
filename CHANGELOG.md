@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Fixed: Google Play Protect could block the download, because the app declared that it can read notifications. The download no longer has that access or the automatic capture setting that used it. Bank messages can still be pasted into the review inbox or shared to the app.
+
 ## 0.2.0
 
 First version published for download.

@@ -12,6 +12,8 @@ Working title and package name are provisional. **Not production-ready:** see "N
 1. In the phone's browser, sign in to GitHub and tap **Download for Android** above.
 2. Open `HisaabKitaab.apk`. Android asks once to allow installs from that browser.
 
+If Play Protect asks to scan the app, let it. The app is not on the Play Store, so Android may say it does not recognise the developer.
+
 Needs Android 8.0 or later. Every version is signed with the same key, so newer ones install over older ones and keep the records.
 Make an encrypted backup first anyway: removing the app also removes its records.
 
@@ -47,7 +49,7 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 - Activity: search, and filters by type, account, category, date and amount.
 - Categories: add, rename, archive, subcategories. Monthly budgets. Month can start on day 1–28.
 - Notion/CSV import with column choice, preview, duplicate protection and undo. CSV export. Encrypted backup and restore.
-- Notification capture with a review inbox, plus paste and share. Every detection needs review.
+- Bank messages pasted or shared into a review inbox. Every detection needs review. Reading them from notifications automatically is only in builds made from source (`assembleDebug`).
 - App lock, hidden amounts, light/dark theme, delete all.
 
 ## Not built yet
