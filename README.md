@@ -1,0 +1,58 @@
+# Hisaab Kitaab
+
+A local-first personal finance app for Android (PKR, English). No account, no internet permission.
+Working title and package name are provisional. **Not production-ready:** see "Not built yet".
+
+## Build
+
+Needs JDK 21, and Android SDK `platforms;android-36`, `build-tools;36.0.0`, `platform-tools`.
+Put `sdk.dir=/path/to/sdk` in `local.properties` or set `ANDROID_HOME`.
+
+    ./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+    ./gradlew testDebugUnitTest lintDebug
+    adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+Device tests: `./gradlew connectedDebugAndroidTest`. `PerformanceTest` loads 10,000 synthetic entries and logs timings under `HKPerf`. `CoreJourneyTest` needs cleared app data
+(`adb shell pm clear com.example.hisaabkitaab`). Tests must only ever run on an emulator or spare device.
+
+To try capture without a bank, paste a fictional alert in the review inbox, for example
+`Your account ****1234 was debited PKR 1,250.00. Ref TEST-001.`
+
+## Working
+
+- Accounts: cash, bank, wallet, credit card; rename, archive, restore; balance checks (reconciliation) with explicit adjustments.
+- Transactions: expense, income, transfer with fee, card payment; edit with history kept, reverse, notes.
+- Refunds linked to the original expense, or explicitly unlinked. They lower spending and are never income.
+- Split bills (equal, by amount, by percent), money lent and borrowed, repayments, and bills someone paid for you, tracked per person.
+- Funds: set aside your own money, spend or refund through a fund, move between funds; hold money for someone else without it counting as income or spending.
+- Events that group spending for a trip or occasion, with your own spending, what you paid and what others owe.
+- Monthly review: comparison with the month before, a checklist, and closing that notices later changes.
+- Home screen widgets (quick add, daily budget with amounts hidden until allowed) and launcher shortcuts.
+- Rules that remember a category, account, fund or title for a shop or account number. They fill in forms, alerts and blank import rows, say why, and can be applied to past transactions with a preview and undo.
+- Regular bills and income: due dates, optional reminders, matching to alerts or recorded payments, skipping, and suggestions from history. Nothing is posted until confirmed.
+- Available to spend and a per-day figure, with the full calculation shown.
+- Activity: search, and filters by type, account, category, date and amount.
+- Categories: add, rename, archive, subcategories. Monthly budgets. Month can start on day 1–28.
+- Notion/CSV import with column choice, preview, duplicate protection and undo. CSV export. Encrypted backup and restore.
+- Notification capture with a review inbox, plus paste and share. Every detection needs review.
+- App lock, hidden amounts, light/dark theme, delete all.
+
+## Not built yet
+
+- P0 details from the spec: calculator-style amounts, "Save and add another", per-row editing in import preview,
+  selective export, period comparison and custom ranges in Insights, tablet and foldable layouts, notification digest.
+- P1: editing split bills, loans and refunds in place (reverse and re-add), due dates, writing off a debt, and
+  settling one bill rather than a person's running total. Funds: target dates, expected allowances, splitting one
+  payment across funds, and marking a split bill as paid from a fund.
+  Regular transfers, variable-amount history and quiet hours for reminders. Automatic confirmation by rule (needs a verified alert format), rules by event or source chosen by hand, a reminder to close the month,
+  a printable monthly summary, bank statement matching and quick-add templates are not started.
+- P2: not started.
+
+## Not verified
+
+Tested on emulators running Android 8.0 (API 26) and 16 (API 36). Not tested: physical devices, Android versions in between, TalkBack, landscape, real bank alerts, ledgers over 10,000 entries.
+
+## Docs
+
+[Decisions](DECISIONS.md) · [Ledger invariants](docs/ledger-invariants.md) · [Files format](docs/import-export-format.md) ·
+[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Supported alerts](SUPPORT_MATRIX.md)

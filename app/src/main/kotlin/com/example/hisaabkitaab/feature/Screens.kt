@@ -1,0 +1,267 @@
+package com.example.hisaabkitaab.feature
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.hisaabkitaab.R
+import com.example.hisaabkitaab.core.money.formatPkr
+import com.example.hisaabkitaab.core.time.Period
+import com.example.hisaabkitaab.data.repository.AddType
+import com.example.hisaabkitaab.data.local.*
+import com.example.hisaabkitaab.domain.ledger.AccountKind
+import com.example.hisaabkitaab.domain.ledger.EntryType
+import java.time.format.DateTimeFormatter
+
+val LocalHideAmounts = staticCompositionLocalOf { false }
+
+/** Amount for display. Hidden amounts are absent from the semantics tree too, not just covered. */
+@Composable fun money(minor: Long): String = if (LocalHideAmounts.current) stringResource(R.string.hidden_amount) else formatPkr(minor)
+
+val Tabular = TextStyle(fontFeatureSettings = "tnum")
+private val Pad = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
+
+@Composable fun SectionTitle(text: String) =
+    Text(text, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+
+@Composable fun Empty(text: String, action: String? = null, onClick: () -> Unit = {}) =
+    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (action != null) FilledTonalButton(onClick) { Text(action) }
+    }
+
+@Composable fun Loading() = Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+
+@Composable fun kindLabel(k: AccountKind) = stringResource(when (k) {
+    AccountKind.CASH -> R.string.kind_cash; AccountKind.BANK -> R.string.kind_bank
+    AccountKind.DIGITAL_WALLET -> R.string.kind_wallet; else -> R.string.kind_card
+})
+
+@Composable fun PeriodPicker(p: Period, shift: (Long) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    IconButton({ shift(-1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.previous_month)) }
+    val day = DateTimeFormatter.ofPattern("d MMM")
+    Text(if (p.start.dayOfMonth == 1) p.start.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+        else "${p.start.format(day)} – ${p.endExclusive.minusDays(1).format(DateTimeFormatter.ofPattern("d MMM yyyy"))}", style = MaterialTheme.typography.titleMedium)
+    IconButton({ shift(1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.next_month)) }
+}
+
+@Composable private fun Metric(label: String, minor: Long, modifier: Modifier = Modifier) = Column(modifier) {
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(money(minor), style = MaterialTheme.typography.titleMedium.merge(Tabular), fontWeight = FontWeight.SemiBold)
+}
+
+@Composable private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Card(
+    Modifier.fillMaxWidth().clip(CardDefaults.shape).then(modifier), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest),
+    border = CardDefaults.outlinedCardBorder(),
+) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), content = content) }
+
+@Composable
+fun HomeScreen(vm: LedgerViewModel, o: Overview?, toReview: Period?, onReviewMonth: () -> Unit, budgets: List<BudgetProgress>, pending: Int, plan: PlanView?, onPlan: () -> Unit, due: List<DueItem>, onRegular: () -> Unit, onHide: () -> Unit, people: List<PersonBalance>, onPeople: () -> Unit, onReview: () -> Unit, onAdd: () -> Unit, onAddAccount: () -> Unit, onOpen: (ActivityRow) -> Unit) {
+    if (o == null) return Loading()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = Pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { PeriodPicker(o.period, vm::shiftPeriod) }
+        item {
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.recorded_balance), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val hidden = LocalHideAmounts.current
+                    IconButton(onHide) { Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts)) }
+                }
+                Text(money(o.liquid), fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, style = Tabular)
+                if (o.owed != 0L) Text(stringResource(R.string.card_owed, money(o.owed)), style = MaterialTheme.typography.bodyMedium)
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth()) {
+                    Metric(stringResource(R.string.income), o.totals.income, Modifier.weight(1f))
+                    Metric(stringResource(R.string.personal_spending), o.totals.spending, Modifier.weight(1f))
+                }
+                Text(stringResource(R.string.balance_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (toReview != null) item {
+            Card(onReviewMonth, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)) {
+                Text(stringResource(R.string.review_last_month, toReview.start.format(DateTimeFormatter.ofPattern("MMMM"))), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
+        }
+        if (plan != null) item { PlanCard(plan, onPlan) }
+        val soon = due.filter { it.dueDay <= java.time.LocalDate.now().toEpochDay() + 14 }
+        if (soon.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.coming_up)) }
+            items(soon.take(3), key = { "u${it.item.id}${it.dueDay}" }) { DueRow(it, onRegular) }
+            if (soon.size > 3) item { TextButton(onRegular) { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.more_due, soon.size - 3, soon.size - 3)) } }
+        }
+        val owedToMe = people.sumOf { it.owesMe }; val iOwe = people.sumOf { it.iOwe }
+        if (owedToMe > 0 || iOwe > 0) item {
+            Panel(Modifier.clickableRow(onPeople)) {
+                Row { Metric(stringResource(R.string.owed_to_you), owedToMe, Modifier.weight(1f)); Metric(stringResource(R.string.you_owe_total), iOwe, Modifier.weight(1f)) }
+                Text(stringResource(R.string.owed_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (pending > 0) item {
+            Card(onReview, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(androidx.compose.ui.res.pluralStringResource(R.plurals.pending_review, pending, pending), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.review), fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        if (budgets.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.budgets)) }
+            items(budgets.take(3), key = { "b" + it.scope }) { BudgetRow(it) {} }
+        }
+        item { SectionTitle(stringResource(R.string.recent_activity)) }
+        if (o.accounts.none { !it.archived }) item { Empty(stringResource(R.string.no_accounts), stringResource(R.string.add_account), onAddAccount) }
+        else if (o.recent.isEmpty()) item { Empty(stringResource(R.string.no_activity), stringResource(R.string.add_transaction), onAdd) }
+        items(o.recent, key = { it.id }) { EntryRow(it, onOpen) }
+    }
+}
+
+@Composable
+fun typeLabel(t: EntryType) = stringResource(when (t) {
+    EntryType.OPENING -> R.string.type_opening; EntryType.EXPENSE -> R.string.expense; EntryType.INCOME -> R.string.income
+    EntryType.TRANSFER -> R.string.transfer; EntryType.CARD_PAYMENT -> R.string.type_card_payment; EntryType.REFUND -> R.string.type_refund
+    EntryType.ADJUSTMENT -> R.string.type_adjustment; EntryType.SHARED_EXPENSE -> R.string.split_bill; EntryType.PAID_FOR_USER -> R.string.paid_for_me
+    EntryType.LEND -> R.string.lent; EntryType.LOAN_REPAID_TO_USER -> R.string.got_back; EntryType.BORROW -> R.string.borrowed; EntryType.REPAY_BORROWED -> R.string.paid_back
+    EntryType.CUSTODIAL_RECEIPT -> R.string.held_received; EntryType.CUSTODIAL_SPEND -> R.string.held_spent
+})
+
+fun signOf(r: ActivityRow) = when (r.type) {
+    EntryType.EXPENSE -> "−"; EntryType.INCOME, EntryType.REFUND -> "+"
+    EntryType.TRANSFER, EntryType.CARD_PAYMENT, EntryType.PAID_FOR_USER -> ""
+    else -> if (r.ownNet < 0) "−" else "+"
+}
+
+@Composable
+fun EntryRow(r: ActivityRow, onOpen: (ActivityRow) -> Unit, showDate: Boolean = true) {
+    val sign = signOf(r)
+    val type = typeLabel(r.type)
+    val title = r.title.ifBlank { r.categoryName ?: type }
+    ListItem(
+        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { Text(listOfNotNull(type.takeIf { it != title }, r.people, r.accountNames,
+            if (showDate) shortDate(r.epochDay) else null).joinToString(" · ")) },
+        leadingContent = { Icon(when (r.type) {
+            EntryType.EXPENSE -> Icons.AutoMirrored.Outlined.ReceiptLong; EntryType.INCOME -> Icons.Outlined.Payments
+            EntryType.TRANSFER, EntryType.CARD_PAYMENT -> Icons.Outlined.SwapHoriz
+            EntryType.REFUND -> Icons.Outlined.Replay; EntryType.OPENING, EntryType.ADJUSTMENT -> Icons.Outlined.Tune; else -> Icons.Outlined.Group }, null) },
+        trailingContent = { Text(sign + money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular),
+            color = if (r.type == EntryType.INCOME || r.type == EntryType.REFUND) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
+        colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background),
+        modifier = Modifier.clickableRow { onOpen(r) },
+    )
+}
+
+@Composable
+fun ActivityScreen(vm: LedgerViewModel, rows: List<ActivityRow>?, accounts: List<AccountBalance>, categories: List<CategoryEntity>, onOpen: (ActivityRow) -> Unit) {
+    val f by vm.filter.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf(f.query) } // Local, so typing never waits for the search.
+    var filtering by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(query, { query = it; vm.filter.value = f.copy(query = it) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            label = { Text(stringResource(R.string.search)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+            FilterChip(f.extraCount > 0, { filtering = true }, { Text(if (f.extraCount > 0) stringResource(R.string.filters_count, f.extraCount) else stringResource(R.string.filters)) }, leadingIcon = { Icon(Icons.Outlined.FilterList, null) })
+            listOf(null, AddType.EXPENSE, AddType.INCOME, AddType.TRANSFER).forEach { t ->
+                FilterChip(f.type == t && !f.people, { vm.filter.value = f.copy(type = t, people = false) }, { Text(t?.let { addTypeLabel(it) } ?: stringResource(R.string.all)) })
+            }
+            FilterChip(f.people, { vm.filter.value = f.copy(type = null, people = !f.people) }, { Text(stringResource(R.string.people_refunds)) })
+        }
+        when {
+            rows == null -> Loading()
+            rows.isEmpty() -> Empty(stringResource(if (f == ActivityFilter()) R.string.no_activity else R.string.no_match))
+            else -> LazyColumn(contentPadding = Pad) {
+                rows.groupBy { it.epochDay }.forEach { (day, list) ->
+                    item(key = "d$day") { Text(shortDate(day), Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    items(list, key = { it.id }) { EntryRow(it, onOpen, showDate = false) }
+                }
+                if (rows.size >= f.limit) item { TextButton({ vm.filter.value = f.copy(limit = f.limit + 200) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.show_more)) } }
+            }
+        }
+    }
+    if (filtering) FilterDialog(f, accounts, categories, { filtering = false }) { vm.filter.value = it }
+}
+
+@Composable
+fun WalletsScreen(o: Overview?, checks: Map<String, ReconciliationState>, people: List<PersonBalance>, onPerson: (String) -> Unit, funds: List<FundBalance>, onFund: (String) -> Unit, onAddFund: () -> Unit, onOpen: (String) -> Unit, onAddAccount: () -> Unit) {
+    if (o == null) return Loading()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = Pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val (liquid, cards) = o.accounts.filter { !it.archived }.partition { it.kind.isLiquid }
+        if (liquid.isEmpty() && cards.isEmpty()) item { Empty(stringResource(R.string.no_accounts)) }
+        listOf(R.string.liquid_accounts to liquid, R.string.credit_cards to cards, R.string.archived to o.accounts.filter { it.archived }).forEach { (title, list) ->
+            if (list.isNotEmpty()) item { SectionTitle(stringResource(title)) }
+            items(list, key = { it.id }) { a ->
+                Panel(Modifier.clickableRow { onOpen(a.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(a.name, style = MaterialTheme.typography.titleMedium)
+                            Text(kindLabel(a.kind), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(reconciliationText(checks[a.id]), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        val card = a.kind == AccountKind.CREDIT_CARD
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(money(if (card) Math.abs(a.balanceMinor) else a.balanceMinor), style = MaterialTheme.typography.titleMedium.merge(Tabular))
+                            if (card) Text(stringResource(if (a.balanceMinor > 0) R.string.prepaid else R.string.owed), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        item { OutlinedButton(onAddAccount, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_account)) } }
+        item { SectionTitle(stringResource(R.string.funds)); Text(stringResource(R.string.funds_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(funds, key = { "f" + it.id }) { f -> FundRow(f) { onFund(f.id) } }
+        item { TextButton(onAddFund) { Text(stringResource(R.string.add_fund)) } }
+        if (people.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.people)) }
+            items(people.filter { !it.archived || it.owesMe > 0 || it.iOwe > 0 }, key = { "p" + it.id }) { p -> PersonRow(p) { onPerson(p.id) } }
+            val archived = people.filter { it.archived && it.owesMe == 0L && it.iOwe == 0L }
+            items(archived, key = { "p" + it.id }) { p -> PersonRow(p) { onPerson(p.id) } }
+        }
+    }
+}
+
+@Composable
+fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgress>, events: List<EventTotal>, onReviewMonth: () -> Unit, onEvent: (String) -> Unit, onAddEvent: () -> Unit, onBudget: (BudgetProgress?) -> Unit) {
+    if (o == null) return Loading()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = Pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { PeriodPicker(o.period, vm::shiftPeriod) }
+        item { Panel {
+            Row { Metric(stringResource(R.string.income), o.totals.income, Modifier.weight(1f)); Metric(stringResource(R.string.personal_spending), o.totals.spending, Modifier.weight(1f)) }
+            Row { Metric(stringResource(R.string.cash_in), o.totals.inflow, Modifier.weight(1f)); Metric(stringResource(R.string.cash_out), o.totals.outflow, Modifier.weight(1f)) }
+            Text(stringResource(R.string.cashflow_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } }
+        item { OutlinedButton(onReviewMonth, Modifier.fillMaxWidth()) { Text(stringResource(R.string.monthly_review)) } }
+        item { SectionTitle(stringResource(R.string.budgets)) }
+        if (budgets.isEmpty()) item { Text(stringResource(R.string.no_budgets), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(budgets, key = { "b" + it.scope }) { b -> BudgetRow(b) { onBudget(b) } }
+        item { FilledTonalButton({ onBudget(null) }) { Text(stringResource(R.string.set_budget)) } }
+        item { SectionTitle(stringResource(R.string.spending_by_category)) }
+        if (o.categories.isEmpty()) item { Empty(stringResource(R.string.no_spending)) }
+        val max = o.categories.maxOfOrNull { it.totalMinor }?.coerceAtLeast(1) ?: 1
+        items(o.categories, key = { it.categoryId }) { c ->
+            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp)) {
+                Row { Text(c.name, Modifier.weight(1f)); Text(money(c.totalMinor), style = Tabular) }
+                LinearProgressIndicator({ (c.totalMinor.coerceAtLeast(0).toFloat() / max) }, Modifier.fillMaxWidth().height(8.dp), drawStopIndicator = {})
+            }
+        }
+        item { SectionTitle(stringResource(R.string.events)); Text(stringResource(R.string.events_help), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(events, key = { "e" + it.id }) { e -> EventRow(e) { onEvent(e.id) } }
+        item { FilledTonalButton(onAddEvent) { Text(stringResource(R.string.add_event)) } }
+    }
+}

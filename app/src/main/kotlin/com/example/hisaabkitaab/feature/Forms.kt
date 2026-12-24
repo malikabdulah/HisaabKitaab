@@ -1,0 +1,234 @@
+package com.example.hisaabkitaab.feature
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.example.hisaabkitaab.R
+import com.example.hisaabkitaab.core.money.Money
+import com.example.hisaabkitaab.data.local.AccountBalance
+import com.example.hisaabkitaab.data.local.CaptureDraftEntity
+import com.example.hisaabkitaab.data.local.CategoryDirection
+import com.example.hisaabkitaab.domain.capture.Direction
+import com.example.hisaabkitaab.data.local.CategoryEntity
+import com.example.hisaabkitaab.data.local.FundBalance
+import com.example.hisaabkitaab.data.local.FundKind
+import com.example.hisaabkitaab.data.local.RuleEngine
+import com.example.hisaabkitaab.data.local.RuleEntity
+import com.example.hisaabkitaab.data.local.RuleField
+import com.example.hisaabkitaab.data.local.RuleInput
+import com.example.hisaabkitaab.data.local.RuleSuggestion
+import androidx.compose.ui.Alignment
+import com.example.hisaabkitaab.data.repository.AddType
+import com.example.hisaabkitaab.data.repository.CommandResult
+import com.example.hisaabkitaab.data.repository.EditableEntry
+import com.example.hisaabkitaab.data.repository.EventLink
+import com.example.hisaabkitaab.data.local.EventTotal
+import com.example.hisaabkitaab.domain.ledger.AccountKind
+import com.example.hisaabkitaab.domain.ledger.LedgerError
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.UUID
+
+fun Modifier.clickableRow(onClick: () -> Unit) = clickable(role = Role.Button, onClick = onClick)
+
+@Composable fun addTypeLabel(t: AddType) = stringResource(when (t) {
+    AddType.EXPENSE -> R.string.expense; AddType.INCOME -> R.string.income; AddType.TRANSFER -> R.string.transfer })
+
+internal fun amountError(r: Money.Reason) = when (r) {
+    Money.Reason.EMPTY -> R.string.err_amount_empty; Money.Reason.TOO_PRECISE -> R.string.err_amount_precise
+    Money.Reason.TOO_LARGE -> R.string.err_amount_large; else -> R.string.err_amount_invalid
+}
+internal fun failure(r: CommandResult) = if (r is CommandResult.Dependent) R.string.err_dependent else when ((r as? CommandResult.Invalid)?.error) {
+    LedgerError.EXCEEDS_OUTSTANDING -> R.string.err_exceeds; LedgerError.EXCEEDS_FUND -> R.string.err_exceeds_fund
+    LedgerError.SAME_ACCOUNT -> R.string.err_same_account; LedgerError.WRONG_ACCOUNT_KIND -> R.string.err_account_kind
+    LedgerError.ARCHIVED_ACCOUNT -> R.string.err_archived; else -> R.string.err_save
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Composable (T) -> String, error: Boolean, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(open, { open = it }) {
+        // A null option is a real choice ("Any", "Not used"), so show its name rather than a blank field.
+        @Suppress("UNCHECKED_CAST") val shown = if (selected != null || options.any { it == null }) name(selected as T) else ""
+        OutlinedTextField(shown, {}, Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            readOnly = true, label = { Text(label) }, isError = error, singleLine = true,
+            supportingText = if (error) ({ Text(stringResource(R.string.err_choose)) }) else null,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
+        ExposedDropdownMenu(open, { open = false }) {
+            options.forEach { o -> DropdownMenuItem({ Text(name(o)) }, { onPick(o); open = false }) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: List<CategoryEntity>, draft: CaptureDraftEntity?, edit: EditableEntry?, funds: List<FundBalance>, preset: AddPreset?, rules: List<RuleEntity>, events: List<EventTotal>, currentEvent: String?, onMore: (MoreKind) -> Unit, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
+    var type by rememberSaveable { mutableStateOf(edit?.type ?: preset?.type ?: if (draft?.direction == Direction.CREDIT) AddType.INCOME else AddType.EXPENSE) }
+    var amount by rememberSaveable { mutableStateOf((edit?.amountMinor ?: draft?.amountMinor ?: preset?.due?.item?.amountMinor)?.let(Money::toInput).orEmpty()) }
+    var chosenTitle by rememberSaveable { mutableStateOf(edit?.title ?: preset?.due?.item?.title) }
+    var chosenFrom by rememberSaveable { mutableStateOf(edit?.accountId ?: preset?.due?.item?.accountId) }
+    var to by rememberSaveable { mutableStateOf(edit?.toAccountId) }
+    var chosenCategory by rememberSaveable { mutableStateOf(edit?.categoryId ?: preset?.due?.item?.categoryId) }
+    var notes by rememberSaveable { mutableStateOf(edit?.notes.orEmpty()) }
+    var event by rememberSaveable { mutableStateOf(currentEvent) }
+    var fee by rememberSaveable { mutableStateOf(edit?.feeMinor?.takeIf { it > 0 }?.let(Money::toInput).orEmpty()) }
+    var fundTouched by rememberSaveable { mutableStateOf(edit != null || preset?.fundId != null || preset?.due != null) }
+    var chosenFund by rememberSaveable { mutableStateOf(edit?.fundId ?: preset?.fundId) }
+    // An existing entry cannot become money held for someone else; that is a different kind of record.
+    // Suggestions fill only what the user has not set, and never apply to edits or to a due bill.
+    val active = edit == null && preset?.due == null && type != AddType.TRANSFER
+    val typedMinor = (Money.parse(amount) as? Money.ParseResult.Ok)?.minor
+    val name = draft?.merchant ?: chosenTitle.orEmpty()
+    val rule = remember(rules, active, name, type, typedMinor) { if (!active) RuleSuggestion() else RuleEngine.suggest(rules, RuleInput(name, type == AddType.INCOME, typedMinor, draft?.accountHint, draft?.source)) }
+    val direction = if (type == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE
+    val ruleCategory = rule[RuleField.CATEGORY]?.takeIf { id -> categories.any { it.id == id && it.direction == direction } }
+    val ruleAccount = rule[RuleField.ACCOUNT]?.takeIf { id -> accounts.any { it.id == id && (type != AddType.INCOME || it.kind.isLiquid) } }
+    val ruleFund = rule[RuleField.FUND]?.takeIf { type == AddType.EXPENSE }
+    val category = chosenCategory ?: ruleCategory
+    val from = chosenFrom ?: ruleAccount ?: accounts.singleOrNull()?.id
+    val fundId = if (fundTouched) chosenFund else chosenFund ?: ruleFund
+    val title = chosenTitle ?: (if (draft != null) rule[RuleField.TITLE] else null) ?: draft?.merchant.orEmpty()
+    var rememberCategory by rememberSaveable { mutableStateOf(false) }
+    var rememberAccount by rememberSaveable { mutableStateOf(false) }
+    val usableFunds = funds.filter { !it.archived && (edit == null || it.kind == FundKind.PERSONAL) }
+    val fund = usableFunds.find { it.id == fundId }.takeIf { type != AddType.TRANSFER }
+    val held = fund?.kind == FundKind.HELD
+    var feeCategory by rememberSaveable { mutableStateOf(edit?.feeCategoryId ?: "fees") }
+    var epochDay by rememberSaveable { mutableLongStateOf(edit?.epochDay ?: draft?.epochDay ?: LocalDate.now().toEpochDay()) }
+    // One key per sheet, kept through rotation, so repeated taps can only ever post once.
+    val key = rememberSaveable { UUID.randomUUID().toString() }
+    var tried by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<Int?>(null) }
+    var pickDate by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val parsed = Money.parse(amount)
+    val feeMinor = if (type != AddType.TRANSFER || fee.isBlank()) 0L else (Money.parseSigned(fee) as? Money.ParseResult.Ok)?.minor?.takeIf { it >= 0 }
+
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        LaunchedEffect(Unit) { if (edit == null && draft?.amountMinor == null && preset?.due == null) focus.requestFocus() }
+        Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+            if (edit != null) Text(stringResource(R.string.edit_transaction), style = MaterialTheme.typography.titleLarge)
+            // A due date fixes the type, so it cannot be settled by something unrelated.
+            if (preset?.due != null) Text(stringResource(R.string.settles_due, preset.due.item.title, shortDate(preset.due.dueDay)), style = MaterialTheme.typography.titleMedium)
+            else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                AddType.entries.forEachIndexed { i, t ->
+                    SegmentedButton(type == t, { type = t; chosenCategory = null }, SegmentedButtonDefaults.itemShape(i, AddType.entries.size)) { Text(addTypeLabel(t)) }
+                }
+            }
+            if (edit == null && preset?.due == null) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                // For a captured alert, only offer types that fit the direction the money moved.
+                MoreKind.entries.filter { draft == null || draft.direction == null || it != MoreKind.PAID_FOR_ME && it.moneyIn == (draft.direction == Direction.CREDIT) }
+                    .forEach { k -> AssistChip({ onMore(k) }, { Text(stringResource(k.label)) }) }
+            }
+            val invalid = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
+            OutlinedTextField(amount, { amount = it.take(24) }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text(stringResource(R.string.amount)) },
+                prefix = { Text("Rs. ") }, singleLine = true, isError = invalid != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                supportingText = invalid?.let { { Text(stringResource(amountError(it.reason))) } })
+            Picker(stringResource(when (type) { AddType.EXPENSE -> R.string.paid_from; AddType.INCOME -> R.string.received_in; else -> R.string.from_account }),
+                accounts.filter { type != AddType.INCOME || it.kind.isLiquid }, accounts.find { it.id == from }, { it.name }, tried && accounts.none { it.id == from }) { chosenFrom = it.id }
+            if (type == AddType.TRANSFER)
+                Picker(stringResource(R.string.to_account), accounts.filter { it.id != from }, accounts.find { it.id == to }, { it.name }, tried && to == null) { to = it.id }
+            else if (!held) {
+                Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null) { chosenCategory = it.id }
+            }
+            OutlinedTextField(title, { chosenTitle = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, singleLine = true)
+            if (type != AddType.TRANSFER && usableFunds.isNotEmpty()) {
+                val none = stringResource(R.string.no_fund)
+                Picker(stringResource(if (type == AddType.INCOME) R.string.put_in_fund else R.string.pay_from_fund), listOf<FundBalance?>(null) + usableFunds, fund, { it?.name ?: none }, false) { chosenFund = it?.id; fundTouched = true }
+                if (fund != null) Text(stringResource(if (held) (if (type == AddType.INCOME) R.string.held_in_help else R.string.held_out_help) else R.string.in_this_fund, money(fund.balanceMinor)), style = MaterialTheme.typography.bodyMedium)
+            }
+            val used = buildSet { if (chosenCategory == null && ruleCategory != null) add(RuleField.CATEGORY); if (chosenFrom == null && ruleAccount != null) add(RuleField.ACCOUNT)
+                if (!fundTouched && ruleFund != null && fund != null) add(RuleField.FUND); if (draft != null && chosenTitle == null && rule[RuleField.TITLE] != null) add(RuleField.TITLE) }
+            WhySuggested(rule, used)
+            val learnable = RuleEngine.normalize(name).isNotEmpty()
+            if (active && !held && learnable && category != null && category != ruleCategory) Row(Modifier.fillMaxWidth().clickableRow { rememberCategory = !rememberCategory }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(rememberCategory, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.remember_category, categories.find { it.id == category }?.name.orEmpty(), name.trim())) }
+            if (active && draft?.accountHint != null && from != null && from != ruleAccount) Row(Modifier.fillMaxWidth().clickableRow { rememberAccount = !rememberAccount }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(rememberAccount, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.remember_account, accounts.find { it.id == from }?.name.orEmpty(), draft.accountHint)) }
+            if (type == AddType.TRANSFER) {
+                OutlinedTextField(fee, { fee = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.fee_optional)) }, prefix = { Text("Rs. ") }, singleLine = true,
+                    isError = feeMinor == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = if (feeMinor == null) ({ Text(stringResource(R.string.err_amount_invalid)) }) else null)
+                if (feeMinor != null && feeMinor > 0) Picker(stringResource(R.string.fee_category), categories.filter { it.direction == CategoryDirection.EXPENSE }, categories.find { it.id == feeCategory }, { it.name }, false) { feeCategory = it.id }
+            }
+            if (type == AddType.EXPENSE && !held) EventPick(events, event) { event = it }
+            OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
+            TextButton({ pickDate = true }) { Text(stringResource(R.string.date_value, LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))) }
+        }
+            // Pinned below the scrolling fields so Save stays reachable above the keyboard.
+            error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            Button({
+                tried = true; error = null
+                val a = from; val ok = parsed as? Money.ParseResult.Ok
+                if (ok != null && a != null && accounts.any { it.id == a } && feeMinor != null && (if (type == AddType.TRANSFER) to != null else held || category != null)) {
+                    saving = true
+                    val now = System.currentTimeMillis()
+                    val learn = buildList {
+                        if (rememberCategory && active && !held && category != null && category != ruleCategory) add(RuleEntity(UUID.randomUUID().toString(), RuleEngine.normalize(name), income = type == AddType.INCOME, categoryId = category,
+                            title = title.trim().takeIf { draft?.merchant != null && it.isNotEmpty() && it != draft.merchant }, createdAt = now))
+                        if (rememberAccount && active && draft?.accountHint != null && from != ruleAccount) add(RuleEntity(UUID.randomUUID().toString(), accountHint = draft.accountHint, source = draft.source, accountId = from, createdAt = now))
+                    }
+                    vm.save(AddForm(type, ok.minor, a, to, category, title, LocalDate.ofEpochDay(epochDay), key, draft?.id, notes, feeMinor, feeCategory, edit?.id, fund, preset?.due, learn, EventLink(event).takeIf { type == AddType.EXPENSE && !held && (edit != null || event != null) })) { r ->
+                        saving = false
+                        if (r is CommandResult.Success) onSaved(r.entryId) else error = failure(r)
+                    }
+                }
+            }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save)) }
+        }
+    }
+    if (pickDate) {
+        val state = rememberDatePickerState(epochDay * 86_400_000L)
+        DatePickerDialog({ pickDate = false }, {
+            TextButton({ state.selectedDateMillis?.let { epochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() }; pickDate = false }) { Text(stringResource(R.string.ok)) }
+        }) { DatePicker(state) }
+    }
+}
+
+@Composable
+fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = Modifier) {
+    val cash = stringResource(R.string.kind_cash)
+    var kind by rememberSaveable { mutableStateOf(AccountKind.CASH) }
+    var name by rememberSaveable { mutableStateOf(cash) }
+    var opening by rememberSaveable { mutableStateOf("") }
+    var tried by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<Int?>(null) }
+    val isZero = opening.isBlank() || opening.trim().toBigDecimalOrNull()?.signum() == 0
+    val parsed = Money.parse(opening)
+    Column(modifier, Arrangement.spacedBy(12.dp)) {
+        Picker(stringResource(R.string.account_type), AccountKind.entries.filter { it.isUserAccount }, kind, { kindLabel(it) }, false) { if (name == cash) name = ""; kind = it }
+        OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.account_name)) }, singleLine = true,
+            isError = tried && name.isBlank(), supportingText = if (tried && name.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
+        val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried && !isZero }
+        OutlinedTextField(opening, { opening = it.take(24) }, Modifier.fillMaxWidth(), prefix = { Text("Rs. ") }, singleLine = true, isError = bad != null,
+            label = { Text(stringResource(if (kind == AccountKind.CREDIT_CARD) R.string.amount_owed_now else R.string.balance_now)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = { Text(stringResource(bad?.let { amountError(it.reason) } ?: R.string.opening_help)) })
+        error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+        Button({
+            tried = true; error = null
+            val minor = if (isZero) 0L else (parsed as? Money.ParseResult.Ok)?.minor
+            if (minor != null && name.isNotBlank()) {
+                saving = true
+                vm.createAccount(name, kind, minor) { saving = false; if (it is CommandResult.Success) onSaved() else error = failure(it) }
+            }
+        }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.add_account)) }
+    }
+}
