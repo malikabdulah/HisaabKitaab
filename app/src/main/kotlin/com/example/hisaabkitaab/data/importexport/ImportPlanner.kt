@@ -59,7 +59,7 @@ object ImportPlanner {
         return DateStyle.entries.filter { it in best || it in unsure }
     }
 
-    fun plan(rows: List<List<String>>, m: ColumnMapping, style: DateStyle, kind: String): ImportPlan {
+    fun plan(rows: List<List<String>>, m: ColumnMapping, style: DateStyle, kind: String, latest: LocalDate = LocalDate.now().plusMonths(1)): ImportPlan {
         val valid = ArrayList<PlannedRow>()
         val invalid = ArrayList<Pair<Int, RowProblem>>()
         val seen = HashMap<String, Int>()
@@ -70,7 +70,7 @@ object ImportPlanner {
             val date = style.parse(cell(m.date))
             when {
                 amount == null -> invalid += number to RowProblem.AMOUNT
-                date == null -> invalid += number to RowProblem.DATE
+                date == null || date > latest -> invalid += number to RowProblem.DATE
                 else -> {
                     val title = cell(m.title).take(120)
                     val category = label(cell(m.category)); val account = label(cell(m.account))

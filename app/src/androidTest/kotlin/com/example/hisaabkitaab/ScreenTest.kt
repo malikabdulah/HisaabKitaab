@@ -55,7 +55,7 @@ abstract class ScreenTest {
         ui.onNode(hasText(option) and hasClickAction() and hasAnyAncestor(isPopup())).performScrollTo().press(); ui.waitUntilDoesNotExist(isPopup(), 5_000)
     }
     /** Pressed directly, because the keyboard sliding in moves these while a tap by position is on its way. */
-    private fun SemanticsNodeInteraction.press() { performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+    protected fun SemanticsNodeInteraction.press() { performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
     protected fun save() = ui.onNodeWithText("Save").press()
     protected fun openAdd(type: String) { tap("Add"); wait("Title (optional)"); ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).press() }
     protected fun openMore(kind: String) { tap("Add"); wait("Title (optional)"); ui.onNode(hasText(kind) and hasClickAction()).press(); ui.waitForIdle() }

@@ -40,6 +40,7 @@ import com.example.hisaabkitaab.domain.ledger.AccountKind
 import com.example.hisaabkitaab.domain.ledger.LedgerError
 import java.time.Instant
 import java.time.LocalDate
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -122,12 +123,13 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
-    var pickDate by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val parsed = Money.parse(amount)
     val feeMinor = if (type != AddType.TRANSFER || fee.isBlank()) 0L else (Money.parseSigned(fee) as? Money.ParseResult.Ok)?.minor?.takeIf { it >= 0 }
 
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val filled = listOf(amount, chosenTitle.orEmpty(), notes, fee, chosenCategory.orEmpty(), chosenFrom.orEmpty(), to.orEmpty(), "$epochDay").joinToString("\u001f")
+    val initially = rememberSaveable { filled }
+    FormSheet(filled != initially && !saving, onDismiss) {
         LaunchedEffect(Unit) { if (edit == null && draft?.amountMinor == null && preset?.due == null) focus.requestFocus() }
         Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
@@ -177,7 +179,11 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
             if (type == AddType.EXPENSE && !held) EventPick(events, event) { event = it }
             OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
             if (epochDay > LocalDate.now().toEpochDay()) Text(stringResource(R.string.future_date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton({ pickDate = true }) { Text(stringResource(R.string.date_value, LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))) }
+            val source = accounts.find { it.id == from }
+            // Editing gives back what this entry already took from the account.
+            val returned = if (edit != null && edit.accountId == from && edit.type != AddType.INCOME) edit.amountMinor + edit.feeMinor else 0L
+            EntryNotes(source, if (type == AddType.INCOME) null else typedMinor?.let { it + (feeMinor ?: 0) - returned }, epochDay)
+            DateButton(stringResource(R.string.date_value, shortDate(epochDay)), epochDay) { epochDay = it }
         }
             // Pinned below the scrolling fields so Save stays reachable above the keyboard.
             error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
@@ -200,19 +206,16 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
             }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save)) }
         }
     }
-    if (pickDate) {
-        val state = rememberDatePickerState(epochDay * 86_400_000L)
-        DatePickerDialog({ pickDate = false }, {
-            TextButton({ state.selectedDateMillis?.let { epochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() }; pickDate = false }) { Text(stringResource(R.string.ok)) }
-        }) { DatePicker(state) }
-    }
 }
 
 @Composable
 fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = Modifier) {
     val cash = stringResource(R.string.kind_cash)
     var kind by rememberSaveable { mutableStateOf(AccountKind.CASH) }
-    var name by rememberSaveable { mutableStateOf(cash) }
+    val overview by vm.overview.collectAsStateWithLifecycle()
+    val existing = overview?.accounts.orEmpty().map { it.name }
+    var name by rememberSaveable { mutableStateOf(if (existing.any { it.equals(cash, true) }) "" else cash) }
+    val taken = existing.any { it.equals(name.trim(), true) }
     var opening by rememberSaveable { mutableStateOf("") }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -223,7 +226,7 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
     Column(modifier, Arrangement.spacedBy(12.dp)) {
         Picker(stringResource(R.string.account_type), AccountKind.entries.filter { it.isUserAccount }, kind, { kindLabel(it) }, false) { if (name == cash) name = ""; kind = it }
         OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.account_name)) }, singleLine = true,
-            isError = tried && name.isBlank(), supportingText = if (tried && name.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
+            isError = tried && name.isBlank() || taken && !saving, supportingText = if (taken && !saving) ({ Text(stringResource(R.string.name_taken)) }) else if (tried && name.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
         val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
         OutlinedTextField(opening, { opening = it.take(24) }, Modifier.fillMaxWidth(), prefix = { Text("Rs. ") }, singleLine = true, isError = bad != null,
             label = { Text(stringResource(if (kind == AccountKind.CREDIT_CARD) R.string.amount_owed_now else R.string.balance_now)) },
@@ -232,7 +235,7 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
         Button({
             tried = true; error = null
             val minor = (parsed as? Money.ParseResult.Ok)?.minor
-            if (minor != null && name.isNotBlank()) {
+            if (minor != null && name.isNotBlank() && !taken) {
                 saving = true
                 vm.createAccount(name, kind, minor) { saving = false; if (it is CommandResult.Success) onSaved() else error = failure(it) }
             }

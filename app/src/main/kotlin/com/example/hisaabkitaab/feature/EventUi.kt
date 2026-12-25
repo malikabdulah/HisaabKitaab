@@ -37,13 +37,15 @@ fun EventEditor(vm: LedgerViewModel, e: EventTotal?, close: () -> Unit) {
     var end by rememberSaveable { mutableStateOf(e?.endDay) }
     val any = stringResource(R.string.not_set)
     val s = start; val f = end
-    val valid = name.isNotBlank() && (s == null || f == null || s <= f)
+    val others by vm.events.collectAsStateWithLifecycle()
+    val taken = others.any { it.id != e?.id && it.name.equals(name.trim(), true) }
+    val valid = name.isNotBlank() && !taken && (s == null || f == null || s <= f)
     AlertDialog(close, { TextButton({ vm.saveEvent(e?.id ?: UUID.randomUUID().toString(), name, start, end, e); close() }, enabled = valid) { Text(stringResource(R.string.save)) } }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(if (e == null) R.string.add_event else R.string.edit_event)) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true)
-                DateButton(stringResource(R.string.from_date, s?.let { shortDate(it) } ?: any), s) { start = it }
-                DateButton(stringResource(R.string.to_date, f?.let { shortDate(it) } ?: any), f ?: s, min = s) { end = it }
+                OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = taken, supportingText = if (taken) ({ Text(stringResource(R.string.name_taken)) }) else null)
+                DateButton(stringResource(R.string.from_date, s?.let { shortDate(it) } ?: any), s, max = DayLimits.planMax()) { start = it }
+                DateButton(stringResource(R.string.to_date, f?.let { shortDate(it) } ?: any), f ?: s, max = DayLimits.planMax(), min = s) { end = it }
                 if (s != null && f != null && s > f) Text(stringResource(R.string.err_dates), color = MaterialTheme.colorScheme.error)
             }
         })
@@ -135,7 +137,7 @@ private fun Compare(label: Int, now: Long, before: Long, show: Boolean) = Column
 fun MonthReviewScreen(vm: LedgerViewModel, r: MonthReview, back: () -> Unit, onReviewInbox: () -> Unit, onAccount: (String) -> Unit, onRegular: () -> Unit) {
     SubScreen(stringResource(R.string.monthly_review), back) { inner ->
         LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { PeriodPicker(r.period, vm::shiftPeriod) }
+            item { val months by vm.months.collectAsStateWithLifecycle(); PeriodPicker(r.period, months.filter { it.start <= LocalDate.now() }) { vm.period.value = it } }
             item { Compare(R.string.income, r.totals.income, r.previous.income, r.hasPrevious) }
             item { Compare(R.string.personal_spending, r.totals.spending, r.previous.spending, r.hasPrevious) }
             item { Line(stringResource(R.string.cash_in), money(r.totals.inflow)); Line(stringResource(R.string.cash_out), money(r.totals.outflow)) }

@@ -35,18 +35,21 @@ import java.util.UUID
 
 fun shortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
-/** A dated button. [max] stops later dates from being chosen. */
+/** A dated button. Only days between [min] and [max] can be chosen; a day already set stays available. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateButton(text: String, epochDay: Long?, max: Long? = null, min: Long? = null, onPick: (Long) -> Unit) {
+fun DateButton(text: String, epochDay: Long?, max: Long = DayLimits.entryMax(), min: Long? = null, onPick: (Long) -> Unit) {
     var open by remember { mutableStateOf(false) }
     TextButton({ open = true }) { Text(text) }
     if (open) {
-        val state = rememberDatePickerState((epochDay ?: LocalDate.now().toEpochDay()) * 86_400_000L, selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = (utcTimeMillis / 86_400_000L).let { (max == null || it <= max) && (min == null || it >= min) }
+        val last = maxOf(max, epochDay ?: max); val first = minOf(min ?: DayLimits.entryMin(), epochDay ?: last, last)
+        val years = LocalDate.ofEpochDay(first).year..LocalDate.ofEpochDay(last).year
+        val state = rememberDatePickerState((epochDay ?: LocalDate.now().toEpochDay()).coerceIn(first, last) * 86_400_000L, yearRange = years, selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = Math.floorDiv(utcTimeMillis, 86_400_000L) in first..last
+            override fun isSelectableYear(year: Int) = year in years
         })
         DatePickerDialog({ open = false }, {
-            TextButton({ state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()) }; open = false }) { Text(stringResource(R.string.ok)) }
+            TextButton({ state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()) }; open = false }, enabled = state.selectedDateMillis != null) { Text(stringResource(R.string.ok)) }
         }) { DatePicker(state) }
     }
 }
@@ -55,7 +58,8 @@ fun DateButton(text: String, epochDay: Long?, max: Long? = null, min: Long? = nu
 @Composable
 internal fun SubScreen(title: String, back: () -> Unit, snack: SnackbarHostState? = null, content: @Composable (PaddingValues) -> Unit) {
     BackHandler(onBack = back)
-    Scaffold(topBar = { TopAppBar({ Text(title, Modifier.semantics { heading() }) }, navigationIcon = {
+    // Keeps the box being typed in above the keyboard.
+    Scaffold(Modifier.imePadding(), topBar = { TopAppBar({ Text(title, Modifier.semantics { heading() }) }, navigationIcon = {
         IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { snack?.let { SnackbarHost(it) } }, content = content)
 }
 
@@ -103,7 +107,8 @@ fun AccountScreen(vm: LedgerViewModel, a: AccountBalance, pendingDrafts: Int, sn
             items(rows.orEmpty(), key = { it.id }) { EntryRow(it, onOpen, withinAccount = a.name) }
         }
     }
-    if (renaming) NameDialog(R.string.rename, a.name, { renaming = false }) { vm.renameAccount(a.id, it) }
+    val overview by vm.overview.collectAsStateWithLifecycle()
+    if (renaming) NameDialog(R.string.rename, a.name, { renaming = false }, { n -> overview?.accounts.orEmpty().any { it.id != a.id && it.name.equals(n.trim(), true) } }) { vm.renameAccount(a.id, it) }
     if (archiving) AlertDialog({ archiving = false }, { TextButton({ vm.setArchived(a.id, true); archiving = false }) { Text(stringResource(R.string.archive)) } },
         dismissButton = { TextButton({ archiving = false }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.archive)) },
         text = { Text(if (a.balanceMinor == 0L) stringResource(R.string.archive_help) else stringResource(R.string.archive_nonzero, money(Math.abs(a.balanceMinor)))) })
@@ -174,7 +179,7 @@ fun CategoriesScreen(vm: LedgerViewModel, back: () -> Unit) {
             }
         }
     }
-    renaming?.let { c -> NameDialog(R.string.rename, c.name, { renaming = null }) { vm.renameCategory(c.id, it) } }
+    renaming?.let { c -> NameDialog(R.string.rename, c.name, { renaming = null }, { n -> all.any { it.id != c.id && it.direction == c.direction && it.parentId == c.parentId && it.name.equals(n.trim(), true) } }) { vm.renameCategory(c.id, it) } }
     if (adding) {
         var name by remember { mutableStateOf("") }
         var parent by remember { mutableStateOf<CategoryEntity?>(null) }

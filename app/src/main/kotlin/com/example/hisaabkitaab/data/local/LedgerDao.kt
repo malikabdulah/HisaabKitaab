@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 data class AccountBalance(
     val id: String, val name: String, val kind: AccountKind, val currency: String,
     val archived: Boolean, val balanceMinor: Long,
+    /** The day its starting balance was entered, if it had one. */
+    val openedDay: Long? = null,
 )
 data class PeriodTotals(val income: Long, val spending: Long, val inflow: Long, val outflow: Long)
 data class CategoryTotal(val categoryId: String, val name: String, val totalMinor: Long)
@@ -39,11 +41,16 @@ interface LedgerDao {
     @Query("SELECT * FROM posting WHERE entryId = :id ORDER BY position") suspend fun postings(id: String): List<PostingEntity>
     @Query("SELECT EXISTS(SELECT 1 FROM entry WHERE reversesId = :id)") suspend fun isReversed(id: String): Boolean
 
-    @Query("""SELECT a.id, a.name, a.kind, a.currency, a.archived, COALESCE(SUM(p.signedMinor), 0) AS balanceMinor
+    @Query("""SELECT a.id, a.name, a.kind, a.currency, a.archived, COALESCE(SUM(p.signedMinor), 0) AS balanceMinor,
+          (SELECT MIN(e.epochDay) FROM entry e JOIN posting q ON q.entryId = e.id WHERE q.accountId = a.id AND e.type = 'OPENING') AS openedDay
         FROM account a LEFT JOIN posting p ON p.accountId = a.id
         WHERE a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')
         GROUP BY a.id ORDER BY a.archived, a.createdAt""")
     fun balances(): Flow<List<AccountBalance>>
+
+    /** Every day that still has a transaction. */
+    @Query("SELECT DISTINCT epochDay FROM entry e WHERE e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id)")
+    fun activeDays(): Flow<List<Long>>
 
     /** Mirrors Reports.period: opening/adjustment excluded from flow, reversals cancel their original. */
     @Query("""WITH e AS (

@@ -134,7 +134,7 @@ private fun RegularEditor(vm: LedgerViewModel, r: RecurringEntity?, s: Suggestio
             OutlinedTextField(title, { title = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = tried && title.isBlank(), supportingText = if (tried && title.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
             OutlinedTextField(amount, { amount = it.take(24) }, label = { Text(stringResource(R.string.usual_amount)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = tried && minor == null, supportingText = if (tried) amountProblem(amount)?.let { { Text(it) } } else null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Picker(stringResource(R.string.category), options, options.find { it.id == category }, { it.name }, tried && options.none { it.id == category }) { category = it.id }
-            DateButton(stringResource(R.string.next_due, shortDate(next)), next) { next = it }
+            DateButton(stringResource(R.string.next_due, shortDate(next)), next, max = DayLimits.planMax(), min = today - 31) { next = it }
             Picker(stringResource(R.string.repeats), Cadence.entries, cadence, { stringResource(when (it) { Cadence.WEEKLY -> R.string.weeks; Cadence.MONTHLY -> R.string.months; Cadence.YEARLY -> R.string.years }) }, false) { cadence = it }
             Picker(stringResource(R.string.how_often), (1..12).toList(), every, { cadenceText(cadence, it) }, false) { every = it }
             Picker(stringResource(R.string.account), listOf<AccountBalance?>(null) + accounts.filter { !income || it.kind.isLiquid }, accounts.find { it.id == account }, { it?.name ?: none }, false) { account = it?.id }

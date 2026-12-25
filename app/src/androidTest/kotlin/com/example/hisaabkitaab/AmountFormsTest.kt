@@ -71,7 +71,7 @@ class AmountFormsTest : ScreenTest() {
             assertEquals(10_000_000L, services.db.ledger().balances().first().single { it.name == "Bank" }.balanceMinor)
         }
         // Totals of billions still draw on every tab.
-        tap("Insights"); wait("Last 6 months"); tap("Wallets"); wait("Rs. 100,000"); tap("Activity"); wait("10,000,000,000")
+        tap("Insights"); wait("Month by month"); tap("Wallets"); wait("Rs. 100,000"); tap("Activity"); wait("10,000,000,000")
     }
 
     @Test fun openingBalancesFollowTheAccountType() {

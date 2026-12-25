@@ -58,16 +58,29 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     val filter = MutableStateFlow(ActivityFilter())
     init { viewModelScope.launch { prefs.startDay.drop(1).collect { period.value = Period.monthly(LocalDate.now(), it) } } }
 
+    private val today = MutableStateFlow(LocalDate.now())
+    val months: StateFlow<List<Period>> = combine(dao.activeDays(), prefs.startDay, today) { d, first, now -> Period.withRecords(d.map(LocalDate::ofEpochDay), now, first) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, listOf(period.value))
+    // A month whose last transaction was removed is no longer there to look at.
+    init { viewModelScope.launch { months.collect { if (period.value !in it) period.value = Period.monthly(today.value, prefs.startDay.value) } } }
+
+    /** Called when the app comes back, so one left open overnight does not stay in last month. */
+    fun refreshToday(now: LocalDate = LocalDate.now()) {
+        if (now == today.value) return
+        val was = Period.monthly(today.value, prefs.startDay.value); today.value = now
+        if (period.value == was) period.value = Period.monthly(now, prefs.startDay.value)
+    }
+
     val overview: StateFlow<Overview?> = period.flatMapLatest { p ->
         val s = p.start.toEpochDay(); val e = p.endExclusive.toEpochDay()
-        combine(dao.balances(), dao.periodTotals(s, e), dao.spendingByCategory(s, e), dao.activity("", 6)) { a, t, c, r -> Overview(p, a, t, c, r) }
+        combine(dao.balances(), dao.periodTotals(s, e), dao.spendingByCategory(s, e), if (LocalDate.now() in p) dao.activity("", 6) else dao.activity("", 6, from = s, to = e - 1)) { a, t, c, r -> Overview(p, a, t, c, r) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Six months: up to now when that includes the month on screen, otherwise up to that month. */
-    val trend: StateFlow<List<MonthBar>> = combine(period, prefs.startDay) { p, first -> p to first }.flatMapLatest { (p, first) ->
+    /** Up to six months, starting no earlier than the first record: up to now when that includes the month on screen, otherwise up to that month. */
+    val trend: StateFlow<List<MonthBar>> = combine(period, prefs.startDay, months) { p, first, all -> Triple(p, first, all) }.flatMapLatest { (p, first, all) ->
         val now = Period.monthly(LocalDate.now(), first)
         val last = if (p.start <= now.start && p.start > now.start.minusMonths(6)) now else p
-        val months = (5L downTo 0L).map { Period.monthly(last.start.minusMonths(it), first) }
+        val months = (5L downTo 0L).map { Period.monthly(last.start.minusMonths(it), first) }.filter { it.start >= minOf(all.first().start, last.start) }
         combine(months.map { m -> dao.periodTotals(m.start.toEpochDay(), m.endExclusive.toEpochDay()) }) { t -> months.zip(t.toList()) { m, x -> MonthBar(m, x.income, x.spending) } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -89,7 +102,6 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     fun setBudget(scope: String, minor: Long) = viewModelScope.launch { services.db.data().setBudget(BudgetEntity(scope, minor, System.currentTimeMillis())) }
     fun removeBudget(scope: String) = viewModelScope.launch { services.db.data().removeBudget(scope) }
 
-    fun shiftPeriod(months: Long) = period.update { Period.monthly(it.start.plusMonths(months), prefs.startDay.value) }
 
     val reconciliations: StateFlow<Map<String, ReconciliationState>> = services.db.manage().latest().map { l -> l.associateBy { it.accountId } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())

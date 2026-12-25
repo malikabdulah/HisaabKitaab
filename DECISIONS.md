@@ -51,3 +51,5 @@
 | 46 | CSV columns may hold some unreadable dates; with any present, day-first and month-first are both offered | One typo should not block a file, but the date order is still never guessed. |
 | 47 | Releases are signed on the owner's computer and the signed APK is committed; CI only publishes it | The signing key never leaves that computer. Updates need the same key. |
 | 48 | The release build cannot read notifications; only debug builds can | Play Protect blocks browser downloads that declare it. Pasting and sharing cover the same need without the access. |
+| 49 | Months without records are skipped, not shown empty | Paging through empty months tells the user nothing. The chart still shows gaps between used months, so time is not distorted. |
+| 50 | Unlikely entries get a warning, never a refusal | A person may really have more cash than they recorded. |

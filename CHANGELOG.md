@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Months: only months with transactions can be opened, plus the current one. Next month appears only if something is planned in it, and nothing later. Home looks back one year; Insights has older records.
+- Home: another month now shows that month's transactions, and cards about today are hidden there.
+- Dates: transactions can be dated up to one month ahead and ten years back. Trips, bills and saving plans can be up to a year ahead. Imported rows dated further ahead are reported instead of added.
+- Fixed: the keyboard covered "Extra to keep back". Every form is now tested with the keyboard open.
+- Closing a form with something typed in it asks first, and so does reversing a transaction.
+- Warnings, which never block saving: cash or a wallet going below zero, and a date before the account's starting balance, which could count the money twice.
+- Accounts, funds and events cannot share a name, and a refund cannot be dated before the purchase.
+- An app left open overnight moves to the new month by itself, and search has a clear button.
+
 ## 0.2.1
 
 - Fixed: Google Play Protect could block the download, because the app declared that it can read notifications. The download no longer has that access or the automatic capture setting that used it. Bank messages can still be pasted into the review inbox or shared to the app.

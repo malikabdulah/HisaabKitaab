@@ -44,6 +44,7 @@ private enum class Tab(val label: Int) { HOME(R.string.home), ACTIVITY(R.string.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: CaptureSettings, external: MutableStateFlow<External?>, prefs: UiPrefs, onboarded: Boolean, onOnboarded: () -> Unit, onDeleteAll: () -> Unit) {
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.refreshToday(); onPauseOrDispose { } }
     val overview by vm.overview.collectAsStateWithLifecycle()
     val rows by vm.activity.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
@@ -155,7 +156,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 if (reviewing) ReviewScreen(drafts.orEmpty(), rules, categories, people, { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) }, due, { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } }, { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; adding = true } },
                     { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { paste = "" })
                 else when (tab) {
-                    Tab.HOME -> HomeScreen(vm, overview, toReview, { toReview?.let { vm.period.value = it; closing = true } }, budgets, drafts?.size ?: 0, plan, { planning = true }, due, { regular = true }, { prefs.setHideAmounts(!prefs.hideAmounts.value) }, people, { tab = Tab.WALLETS }, { reviewing = true }, { add() }, { addingAccount = true }) { selected = it }
+                    Tab.HOME -> HomeScreen(vm, overview, { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY }, toReview, { toReview?.let { vm.period.value = it; closing = true } }, budgets, drafts?.size ?: 0, plan, { planning = true }, due, { regular = true }, { prefs.setHideAmounts(!prefs.hideAmounts.value) }, people, { tab = Tab.WALLETS }, { reviewing = true }, { add() }, { addingAccount = true }) { selected = it }
                     Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories) { selected = it }
                     Tab.WALLETS -> WalletsScreen(overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
                     Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
@@ -186,19 +187,20 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     if (addingFund) FundEditor(vm, null) { addingFund = false }
     if (budgetEditor.first) BudgetDialog(vm, categories, budgetEditor.second) { budgetEditor = false to null }
     if (addingAccount) ModalBottomSheet({ addingAccount = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        AccountForm(vm, { addingAccount = false }, Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).imePadding())
+        AccountForm(vm, { addingAccount = false }, Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp))
     }
     editing?.let { e -> AddSheet(vm, accounts, allCategories.filter { !it.archived || it.id == e.categoryId || it.id == e.feeCategoryId }, null, e, funds, null, emptyList(), events, eventLinks[e.logicalEventId], {}, { editing = null }) {
         editing = null; scope.launch { snack.say(res.getString(R.string.updated)) } } }
     selected?.let { r ->
         // Loaded together so the warning is on screen before any action can be tapped.
         val refund by produceState<RefundTarget?>(null, r.id) { value = vm.refundTarget(r.id) }
+        var reversing by remember { mutableStateOf(false) }
         val detail by produceState<Pair<EditableEntry?, Boolean>?>(null, r.id) { value = vm.editable(r.id) to vm.touchesReconciled(r.id) }
         AlertDialog({ selected = null }, {
             detail?.first?.let { e -> TextButton({ selected = null; editing = e }) { Text(stringResource(R.string.edit)) } }
             TextButton({ selected = null }) { Text(stringResource(R.string.close)) }
         }, dismissButton = {
-            TextButton({ vm.reverse(r.id) { x -> scope.launch { snack.say(res.getString(reverseText(x))) } }; selected = null }, enabled = detail != null) { Text(stringResource(R.string.reverse)) }
+            TextButton({ reversing = true }, enabled = detail != null) { Text(stringResource(R.string.reverse)) }
         }, title = { Text(r.title.ifBlank { typeLabel(r.type) }) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
                 Text(signOf(r) + money(r.amountMinor), style = MaterialTheme.typography.headlineSmall.merge(Tabular))
@@ -217,9 +219,10 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 if (r.type in EVENT_TYPES) EventPick(events, eventLinks[r.logicalEventId]) { vm.setEvent(r.logicalEventId, it) }
                 if (r.notes.isNotBlank()) Text(r.notes)
                 if (detail?.second == true) Text(stringResource(R.string.reconciled_warning), color = MaterialTheme.colorScheme.error)
-                Text(stringResource(R.string.reverse_help), style = MaterialTheme.typography.bodySmall)
             }
         })
+        if (reversing) AlertDialog({ reversing = false }, { TextButton({ vm.reverse(r.id) { x -> scope.launch { snack.say(res.getString(reverseText(x))) } }; selected = null }) { Text(stringResource(R.string.reverse)) } },
+            dismissButton = { TextButton({ reversing = false }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.reverse_title)) }, text = { Text(stringResource(R.string.reverse_help)) })
     }
 }
 

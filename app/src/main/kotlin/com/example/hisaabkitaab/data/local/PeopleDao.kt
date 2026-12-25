@@ -11,7 +11,7 @@ data class PersonBalance(val id: String, val name: String, val archived: Boolean
     val payableId get() = payable(id)
     companion object { fun receivable(id: String) = "recv:$id"; fun payable(id: String) = "pay:$id" }
 }
-data class RefundTarget(val eventId: String, val title: String, val categoryId: String, val spentMinor: Long, val refundedMinor: Long, val fundId: String?) {
+data class RefundTarget(val eventId: String, val title: String, val categoryId: String, val spentMinor: Long, val refundedMinor: Long, val fundId: String?, val epochDay: Long) {
     val remaining get() = spentMinor - refundedMinor
 }
 
@@ -39,7 +39,7 @@ interface PeopleDao {
 
     /** Null unless the entry is a current expense or shared expense. */
     @Transaction
-    @Query("""SELECT e.logicalEventId AS eventId, e.fundId, CASE WHEN e.title = '' THEN c.name ELSE e.title END AS title, p.categoryId AS categoryId, p.signedMinor AS spentMinor,
+    @Query("""SELECT e.logicalEventId AS eventId, e.fundId, e.epochDay, CASE WHEN e.title = '' THEN c.name ELSE e.title END AS title, p.categoryId AS categoryId, p.signedMinor AS spentMinor,
           (SELECT COALESCE(-SUM(q.signedMinor), 0) FROM posting q JOIN entry x ON x.id = q.entryId JOIN account b ON b.id = q.accountId
              WHERE x.refundOfEvent = e.logicalEventId AND b.kind = 'EXPENSE') AS refundedMinor
         FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId JOIN category c ON c.id = p.categoryId

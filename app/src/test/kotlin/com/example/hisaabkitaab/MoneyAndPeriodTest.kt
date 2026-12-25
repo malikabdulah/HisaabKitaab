@@ -41,4 +41,13 @@ class MoneyAndPeriodTest {
         val p = Period.monthly(d(2026, 1, 10))
         assertTrue(d(2026, 1, 1) in p); assertTrue(d(2026, 1, 31) in p); assertFalse(d(2026, 2, 1) in p)
     }
+    @Test fun onlyUsefulMonthsAreOffered() {
+        fun d(y: Int, m: Int, day: Int) = LocalDate.of(y, m, day)
+        val today = d(2026, 12, 25)
+        fun starts(vararg days: LocalDate, from: Int = 1) = Period.withRecords(days.toList(), today, from).map { it.start }
+        assertEquals(listOf(d(2026, 12, 1)), starts())
+        // Gaps are skipped, next month only if used, anything later never.
+        assertEquals(listOf(d(2025, 3, 1), d(2026, 12, 1), d(2027, 1, 1)), starts(d(2025, 3, 9), d(2025, 3, 30), d(2027, 1, 20), d(2027, 2, 1), d(2099, 1, 1)))
+        assertEquals(listOf(d(2026, 11, 25), d(2026, 12, 25)), starts(d(2026, 12, 24), from = 25))
+    }
 }

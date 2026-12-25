@@ -51,4 +51,8 @@ NoDate,10,,Food,Cash,Dec"""))
         val plan = ImportPlanner.plan(listOf(listOf("5", "2026-12-01"), listOf("5", "2026-02-30"), listOf("-5", "2026-12-01"), listOf("0", "2026-12-01")), ColumnMapping(0, 1, null, null, null, null), DateStyle.ISO, "EXPENSE")
         assertEquals(1, plan.valid.size); assertEquals(listOf(3 to RowProblem.DATE, 4 to RowProblem.AMOUNT, 5 to RowProblem.AMOUNT), plan.invalid)
     }
+    @Test fun rowsFarInTheFutureAreReported() {
+        val plan = ImportPlanner.plan(listOf(listOf("5", "2026-12-01"), listOf("5", "2027-01-25"), listOf("5", "2027-01-26")), ColumnMapping(0, 1, null, null, null, null), DateStyle.ISO, "EXPENSE", java.time.LocalDate.of(2027, 1, 25))
+        assertEquals(2, plan.valid.size); assertEquals(listOf(4 to RowProblem.DATE), plan.invalid)
+    }
 }

@@ -89,7 +89,9 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
     val expense = categories.filter { it.direction == CategoryDirection.EXPENSE }
     val ask: @Composable (String, Boolean) -> Unit = { text, show -> if (show) Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val filled = listOf(amount, account.orEmpty(), person, names.joinToString(), values.joinToString(), category.orEmpty(), title, notes, "$day").joinToString("\u001f")
+    val initially = rememberSaveable { filled }
+    FormSheet(filled != initially && !saving, onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(kind.label), style = MaterialTheme.typography.titleLarge)
@@ -151,7 +153,10 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                 if (kind == MoreKind.SPLIT || kind == MoreKind.PAID_FOR_ME) EventPick(events, event) { event = it }
                 OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, singleLine = true)
                 OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
-                DateButton(stringResource(R.string.date_value, shortDate(day)), day) { day = it }
+                EntryNotes(usable.find { it.id == account }.takeIf { kind != MoreKind.PAID_FOR_ME }, if (kind.moneyIn) null else minor, day)
+                // Money cannot come back before it was spent.
+                LaunchedEffect(refund) { refund?.let { if (day < it.epochDay) day = it.epochDay } }
+                DateButton(stringResource(R.string.date_value, shortDate(day)), day, min = refund?.epochDay) { day = it }
             }
             error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             Button({

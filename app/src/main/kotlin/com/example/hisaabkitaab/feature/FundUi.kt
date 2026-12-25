@@ -55,11 +55,13 @@ fun FundEditor(vm: LedgerViewModel, f: FundBalance?, close: () -> Unit) {
     var kind by rememberSaveable { mutableStateOf(f?.kind ?: FundKind.PERSONAL) }
     var target by rememberSaveable { mutableStateOf(f?.targetMinor?.let(Money::toInput).orEmpty()) }
     val minor = (Money.parse(target) as? Money.ParseResult.Ok)?.minor
-    val valid = name.isNotBlank() && (target.isBlank() || minor != null)
+    val others by vm.funds.collectAsStateWithLifecycle()
+    val taken = others.any { it.id != f?.id && it.name.equals(name.trim(), true) }
+    val valid = name.isNotBlank() && !taken && (target.isBlank() || minor != null)
     AlertDialog(close, { TextButton({ if (f == null) vm.createFund(name, kind, minor) else vm.editFund(f.id, name, minor); close() }, enabled = valid) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (f == null) R.string.add_fund else R.string.edit_fund)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true)
+                OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = taken, supportingText = if (taken) ({ Text(stringResource(R.string.name_taken)) }) else null)
                 if (f == null) FundKind.entries.forEach { k ->
                     Row(Modifier.fillMaxWidth().clickableRow { kind = k }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(kind == k, null); Spacer(Modifier.width(12.dp))
@@ -182,7 +184,7 @@ fun PlanScreen(vm: LedgerViewModel, p: PlanView, onRegular: () -> Unit, back: ()
             HorizontalDivider()
             SectionTitle(stringResource(R.string.plan_choices))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                DateButton(stringResource(R.string.make_it_last, shortDate(p.lastDay)), p.lastDay, min = LocalDate.now().toEpochDay()) { vm.savePlan(p.setting.copy(lastDay = it)) }
+                DateButton(stringResource(R.string.make_it_last, shortDate(p.lastDay)), p.lastDay, max = DayLimits.planMax(), min = LocalDate.now().toEpochDay()) { vm.savePlan(p.setting.copy(lastDay = it)) }
                 if (p.setting.lastDay != null) TextButton({ vm.savePlan(p.setting.copy(lastDay = null)) }) { Text(stringResource(R.string.use_month_end)) }
             }
             Row(Modifier.fillMaxWidth().clickableRow { vm.savePlan(p.setting.copy(includeOwed = !p.setting.includeOwed)) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {

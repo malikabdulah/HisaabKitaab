@@ -59,12 +59,15 @@ private val Pad = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom =
     AccountKind.DIGITAL_WALLET -> R.string.kind_wallet; else -> R.string.kind_card
 })
 
-@Composable fun PeriodPicker(p: Period, shift: (Long) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-    IconButton({ shift(-1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.previous_month)) }
+/** Steps between the months in [months], which are the ones with something to show. */
+@Composable fun PeriodPicker(p: Period, months: List<Period>, onPick: (Period) -> Unit) = Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    val before = months.lastOrNull { it.start < p.start }; val after = months.firstOrNull { it.start > p.start }
+    val alone = before == null && after == null
+    if (!alone) IconButton({ before?.let(onPick) }, enabled = before != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.previous_month)) }
     val day = DateTimeFormatter.ofPattern("d MMM")
     Text(if (p.start.dayOfMonth == 1) p.start.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
         else "${p.start.format(day)} – ${p.endExclusive.minusDays(1).format(DateTimeFormatter.ofPattern("d MMM yyyy"))}", style = MaterialTheme.typography.titleMedium)
-    IconButton({ shift(1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.next_month)) }
+    if (!alone) IconButton({ after?.let(onPick) }, enabled = after != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.next_month)) }
 }
 
 @Composable private fun Metric(label: String, minor: Long, modifier: Modifier = Modifier) = Column(modifier) {
@@ -77,17 +80,22 @@ private val Pad = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom =
 ) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), content = content) }
 
 @Composable
-fun HomeScreen(vm: LedgerViewModel, o: Overview?, toReview: Period?, onReviewMonth: () -> Unit, budgets: List<BudgetProgress>, pending: Int, plan: PlanView?, onPlan: () -> Unit, due: List<DueItem>, onRegular: () -> Unit, onHide: () -> Unit, people: List<PersonBalance>, onPeople: () -> Unit, onReview: () -> Unit, onAdd: () -> Unit, onAddAccount: () -> Unit, onOpen: (ActivityRow) -> Unit) {
+fun HomeScreen(vm: LedgerViewModel, o: Overview?, onSeeAll: (Period) -> Unit, toReview: Period?, onReviewMonth: () -> Unit, budgets: List<BudgetProgress>, pending: Int, plan: PlanView?, onPlan: () -> Unit, due: List<DueItem>, onRegular: () -> Unit, onHide: () -> Unit, people: List<PersonBalance>, onPeople: () -> Unit, onReview: () -> Unit, onAdd: () -> Unit, onAddAccount: () -> Unit, onOpen: (ActivityRow) -> Unit) {
     if (o == null) return Loading()
+    val all by vm.months.collectAsStateWithLifecycle()
+    val current = remember(all) { all.firstOrNull { java.time.LocalDate.now() in it } }
+    val months = all.filter { current == null || it.start >= current.start.minusMonths(12) } // Home looks back one year; Insights has the rest.
+    LaunchedEffect(o.period, months) { if (current != null && o.period.start < months.first().start) vm.period.value = current }
+    val now = java.time.LocalDate.now() in o.period
     LazyColumn(Modifier.fillMaxSize(), contentPadding = Pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { PeriodPicker(o.period, vm::shiftPeriod) }
+        item { PeriodPicker(o.period, months) { vm.period.value = it } }
         item {
             val c = MaterialTheme.colorScheme
             val dark = c.background.luminance() < .5f
             // The one strong block of brand colour, so the main figure is found first.
             Panel(colors = CardDefaults.cardColors(if (dark) c.primaryContainer else c.primary, if (dark) c.onPrimaryContainer else c.onPrimary), border = null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.recorded_balance), Modifier.weight(1f))
+                    Text(stringResource(if (now) R.string.recorded_balance else R.string.balance_now), Modifier.weight(1f))
                     val hidden = LocalHideAmounts.current
                     IconButton(onHide) { Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts)) }
                 }
@@ -101,19 +109,20 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, toReview: Period?, onReviewMon
                 Text(stringResource(R.string.balance_note), style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (toReview != null) item {
+        // These are about today, so they would be misleading beside another month.
+        if (now && toReview != null) item {
             Card(onReviewMonth, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)) {
                 Text(stringResource(R.string.review_last_month, toReview.start.format(DateTimeFormatter.ofPattern("MMMM"))), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
         }
-        if (plan != null) item { PlanCard(plan, onPlan) }
+        if (now && plan != null) item { PlanCard(plan, onPlan) }
         val soon = due.filter { it.dueDay <= java.time.LocalDate.now().toEpochDay() + 14 }
-        if (soon.isNotEmpty()) {
+        if (now && soon.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.coming_up)) }
             items(soon.take(3), key = { "u${it.item.id}${it.dueDay}" }) { DueRow(it, onRegular) }
             if (soon.size > 3) item { TextButton(onRegular) { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.more_due, soon.size - 3, soon.size - 3)) } }
         }
         val owedToMe = people.sumOf { it.owesMe }; val iOwe = people.sumOf { it.iOwe }
-        if (owedToMe > 0 || iOwe > 0) item {
+        if (now && (owedToMe > 0 || iOwe > 0)) item {
             Panel(Modifier.clickableRow(onPeople)) {
                 Row { Metric(stringResource(R.string.owed_to_you), owedToMe, Modifier.weight(1f)); Metric(stringResource(R.string.you_owe_total), iOwe, Modifier.weight(1f)) }
                 Text(stringResource(R.string.owed_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -131,10 +140,11 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, toReview: Period?, onReviewMon
             item { SectionTitle(stringResource(R.string.budgets)) }
             items(budgets.take(3), key = { "b" + it.scope }) { BudgetRow(it) {} }
         }
-        item { SectionTitle(stringResource(R.string.recent_activity)) }
+        item { SectionTitle(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, o.period.start.format(DateTimeFormatter.ofPattern("MMMM")))) }
         if (o.accounts.none { !it.archived }) item { Empty(stringResource(R.string.no_accounts), stringResource(R.string.add_account), onAddAccount) }
         else if (o.recent.isEmpty()) item { Empty(stringResource(R.string.no_activity), stringResource(R.string.add_transaction), onAdd) }
         items(o.recent, key = { it.id }) { EntryRow(it, onOpen) }
+        if (!now && o.recent.size >= 6) item { TextButton({ onSeeAll(o.period) }) { Text(stringResource(R.string.see_all)) } }
     }
 }
 
@@ -194,7 +204,8 @@ fun ActivityScreen(vm: LedgerViewModel, rows: List<ActivityRow>?, accounts: List
     var filtering by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(query, { query = it; vm.filter.value = f.copy(query = it) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            label = { Text(stringResource(R.string.search)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true)
+            label = { Text(stringResource(R.string.search)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true,
+            trailingIcon = if (query.isEmpty()) null else ({ IconButton({ query = ""; vm.filter.value = f.copy(query = "") }) { Icon(Icons.Outlined.Close, stringResource(R.string.clear_search)) } }))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
             FilterChip(f.extraCount > 0, { filtering = true }, { Text(if (f.extraCount > 0) stringResource(R.string.filters_count, f.extraCount) else stringResource(R.string.filters)) }, leadingIcon = { Icon(Icons.Outlined.FilterList, null) })
             listOf(null, AddType.EXPENSE, AddType.INCOME, AddType.TRANSFER).forEach { t ->
@@ -259,7 +270,7 @@ fun WalletsScreen(o: Overview?, checks: Map<String, ReconciliationState>, people
 fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgress>, trend: List<MonthBar>, events: List<EventTotal>, onReviewMonth: () -> Unit, onEvent: (String) -> Unit, onAddEvent: () -> Unit, onBudget: (BudgetProgress?) -> Unit) {
     if (o == null) return Loading()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = Pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { PeriodPicker(o.period, vm::shiftPeriod) }
+        item { val months by vm.months.collectAsStateWithLifecycle(); PeriodPicker(o.period, months) { vm.period.value = it } }
         item { Panel {
             Row { Metric(stringResource(R.string.income), o.totals.income, Modifier.weight(1f)); Metric(stringResource(R.string.personal_spending), o.totals.spending, Modifier.weight(1f)) }
             Row { Metric(stringResource(R.string.cash_in), o.totals.inflow, Modifier.weight(1f)); Metric(stringResource(R.string.cash_out), o.totals.outflow, Modifier.weight(1f)) }
@@ -267,7 +278,7 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
         } }
         if (trend.any { it.income > 0 || it.spending > 0 }) item { Panel {
             Text(stringResource(R.string.trend_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            TrendChart(trend, o.period) { vm.period.value = it }
+            TrendChart(trend, o.period) { if (it in vm.months.value) vm.period.value = it }
         } }
         item { OutlinedButton(onReviewMonth, Modifier.fillMaxWidth()) { Text(stringResource(R.string.monthly_review)) } }
         item { SectionTitle(stringResource(R.string.budgets)) }
