@@ -2,14 +2,14 @@
 
 [![Download for Android](docs/download-button.svg)](https://github.com/malikabdulah/HisaabKitaab/releases/latest/download/HisaabKitaab.apk)
 
-Android 8.0 or later. While this repository is private, sign in to GitHub in the same browser first.
+Android 8.0 or later.
 
 A local-first personal finance app for Android (PKR, English). No account, no internet permission.
 Working title and package name are provisional. **Not production-ready:** see "Not built yet".
 
 ## Install on a phone
 
-1. In the phone's browser, sign in to GitHub and tap **Download for Android** above.
+1. In the phone's browser, tap **Download for Android** above.
 2. Open `HisaabKitaab.apk`. Android asks once to allow installs from that browser.
 
 If Play Protect asks to scan the app, let it. The app is not on the Play Store, so Android may say it does not recognise the developer.
