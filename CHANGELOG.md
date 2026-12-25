@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
+
 ## 0.3.0
 
 - Months: only months with transactions can be opened, plus the current one. Next month appears only if something is planned in it, and nothing later. Home looks back one year; Insights has older records.

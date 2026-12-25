@@ -49,7 +49,7 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 - Activity: search, and filters by type, account, category, date and amount.
 - Categories: add, rename, archive, subcategories. Monthly budgets. Month can start on day 1–28.
 - Notion/CSV import with column choice, preview, duplicate protection and undo. CSV export. Encrypted backup and restore.
-- Bank messages pasted or shared into a review inbox. Every detection needs review. Reading them from notifications automatically is only in builds made from source (`assembleDebug`).
+- Bank messages pasted or shared into a review inbox. Every detection needs review. Reading them automatically from the notifications of chosen apps, or of SMS senders you add, is only in builds made from source (`assembleDebug`).
 - App lock, hidden amounts, light/dark theme, delete all.
 
 ## Not built yet

@@ -201,18 +201,22 @@
     <string name="capture">Notification capture</string>
     <string name="capture_off">Off. You can still add, paste or import transactions.</string>
     <string name="capture_no_access">Waiting for notification access in Android settings.</string>
-    <string name="capture_no_apps">On, but no apps are chosen yet.</string>
-    <string name="capture_on">On for the apps you chose. Some alerts can still be missed.</string>
+    <string name="capture_no_apps">On, but no apps or SMS senders are chosen yet.</string>
+    <string name="capture_on">On for the apps and SMS senders you chose. Some alerts can still be missed.</string>
     <string name="capture_access">Allow notification access</string>
     <string name="capture_access_help">Opens Android settings.</string>
     <string name="capture_apps">Choose apps</string>
     <string name="capture_apps_help">Only these apps\' notifications are read.</string>
+    <string name="capture_senders">Bank SMS senders</string>
+    <string name="capture_senders_help">Only SMS from these senders are read.</string>
+    <string name="capture_senders_explain">Type the sender as your SMS app shows it, such as 8001 or your bank\'s name. Use only bank senders. Messages from anyone else are ignored.\n\nAndroid can hide a bank\'s alerts while a one-time code from the same sender is still in your notifications. Clear it to see new alerts again, and paste any you missed.</string>
+    <string name="capture_sender">Sender</string>
     <string name="capture_prompts">Review prompts</string>
     <string name="capture_prompts_help">Allow a quiet notification when something needs review. It never shows amounts.</string>
     <string name="capture_unverified">No bank\'s alerts have been verified yet, so every detection needs your review.</string>
     <string name="enable_settings">Enable in Settings</string>
     <string name="not_now">Not now</string>
-    <string name="capture_disclosure">Android notification access can expose notifications from other apps. We process only alerts from the apps you choose, on your device, discard unrelated content, and never upload message text. Capture can miss alerts, so check your balances from time to time.</string>
+    <string name="capture_disclosure">Android notification access can expose notifications from other apps. We process only alerts from the apps and SMS senders you choose, on your device, discard unrelated content, and never upload message text. Capture can miss alerts, so check your balances from time to time.</string>
     <plurals name="pending_review"><item quantity="one">%1$d transaction to review</item><item quantity="other">%1$d transactions to review</item></plurals>
     <string name="err_csv_empty">That file has no rows to import.</string>
     <string name="hidden_amount">Rs. ••••</string>

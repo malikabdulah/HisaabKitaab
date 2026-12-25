@@ -28,6 +28,7 @@ import com.example.hisaabkitaab.data.local.RuleInput
 import com.example.hisaabkitaab.data.local.PersonBalance
 import com.example.hisaabkitaab.domain.capture.Direction
 import com.example.hisaabkitaab.domain.capture.ReviewReason
+import com.example.hisaabkitaab.domain.capture.SmsSender
 import com.example.hisaabkitaab.platform.notifications.CaptureSettings
 import com.example.hisaabkitaab.platform.notifications.SourceApp
 import kotlinx.coroutines.Dispatchers
@@ -94,21 +95,25 @@ fun CaptureSection(settings: CaptureSettings) {
     val context = LocalContext.current
     val enabled by settings.enabled.collectAsStateWithLifecycle()
     val packages by settings.packages.collectAsStateWithLifecycle()
+    val senders by settings.senders.collectAsStateWithLifecycle()
     var access by remember { mutableStateOf(settings.hasAccess()) }
     var disclose by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
+    var editingSenders by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) { access = settings.hasAccess(); onPauseOrDispose { } }
     val notify = rememberLauncherForActivityResult(RequestPermission()) { }
     fun openAccess() = context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-    val status = when { !enabled -> R.string.capture_off; !access -> R.string.capture_no_access; packages.isEmpty() -> R.string.capture_no_apps; else -> R.string.capture_on }
+    val status = when { !enabled -> R.string.capture_off; !access -> R.string.capture_no_access; packages.isEmpty() && senders.isEmpty() -> R.string.capture_no_apps; else -> R.string.capture_on }
     SettingRow(R.string.capture, status, trailing = { Switch(enabled, null) }) { if (enabled) settings.setEnabled(false) else disclose = true }
     if (enabled) {
         if (!access) SettingRow(R.string.capture_access, R.string.capture_access_help) { openAccess() }
         SettingRow(R.string.capture_apps, R.string.capture_apps_help) { choosing = true }
+        SettingRow(R.string.capture_senders, R.string.capture_senders_help) { editingSenders = true }
         if (Build.VERSION.SDK_INT >= 33) SettingRow(R.string.capture_prompts, R.string.capture_prompts_help) { notify.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
     if (disclose) AlertDialog({ disclose = false }, { TextButton({ disclose = false; settings.setEnabled(true); if (!access) openAccess() }) { Text(stringResource(R.string.enable_settings)) } },
         dismissButton = { TextButton({ disclose = false }) { Text(stringResource(R.string.not_now)) } }, title = { Text(stringResource(R.string.capture)) }, text = { Text(stringResource(R.string.capture_disclosure)) })
+    if (editingSenders) SendersDialog(senders.sortedBy { it.lowercase() }, settings::addSender, settings::removeSender) { editingSenders = false }
     if (choosing) {
         val apps by produceState<List<SourceApp>?>(null) { value = withContext(Dispatchers.IO) { settings.installedApps() } }
         AlertDialog({ choosing = false }, { TextButton({ choosing = false }) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_apps)) }, text = {
@@ -117,4 +122,18 @@ fun CaptureSection(settings: CaptureSettings) {
                     ListItem({ Text(a.label) }, Modifier.clickableRow { settings.setPackage(a.packageName, a.packageName !in packages) }, trailingContent = { Checkbox(a.packageName in packages, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } } }
         })
     }
+}
+
+@Composable
+private fun SendersDialog(senders: List<String>, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(close, { TextButton(close) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_senders)) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.capture_senders_explain), style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(name, { name = it.take(SmsSender.MAX) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.capture_sender)) }, singleLine = true,
+                trailingIcon = { TextButton({ if (add(name)) name = "" }, enabled = SmsSender.normalize(name).isNotEmpty() && !SmsSender.matches(name, senders.toSet())) { Text(stringResource(R.string.add)) } })
+            LazyColumn(Modifier.heightIn(max = 240.dp)) { items(senders, key = { it }) { s ->
+                ListItem({ Text(s) }, trailingContent = { TextButton({ remove(s) }) { Text(stringResource(R.string.remove)) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
+        }
+    })
 }
