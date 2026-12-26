@@ -39,8 +39,8 @@ class AmountFormsTest : ScreenTest() {
     }
     @Test fun expenseIncomeAndTransferRefuseBadAmounts() {
         openAdd("Expense"); pick("Paid from", "Bank"); pick("Category", "Groceries"); refuses("Amount") { save() }
-        ui.onNode(hasText("Income") and isSelectable()).performClick(); pick("Category", "Salary"); refuses("Amount") { save() }
-        ui.onNode(hasText("Transfer") and isSelectable()).performClick(); pick("To", "Cash"); refuses("Amount") { save() }
+        ui.onNode(hasText("Income") and isSelectable()).performScrollTo().press(); pick("Category", "Salary"); refuses("Amount") { save() }
+        ui.onNode(hasText("Transfer") and isSelectable()).performScrollTo().press(); pick("To", "Cash"); refuses("Amount") { save() }
         field("Amount").performTextReplacement("100")
         val before = entries()
         listOf("-5" to negative, "abc" to invalid, "1.005" to precise, "99999999999" to large).forEach { (t, m) -> ui.onNode(hasText("Fee", substring = true) and hasSetTextAction()).performScrollTo().performTextReplacement(t); save(); wait(m) }
@@ -90,7 +90,7 @@ class AmountFormsTest : ScreenTest() {
     }
 
     @Test fun budgetsAndFundsRefuseBadAmounts() {
-        tap("Insights"); wait("Set a budget"); ui.onNodeWithText("Set a budget").performScrollTo().performClick(); wait("Monthly limit")
+        tap("Insights"); wait("Set a budget"); revealRow("Set a budget"); tap("Set a budget"); wait("Monthly limit")
         refuses("Monthly limit", sample) { save() }; tap("Cancel")
         assertTrue(runBlocking { services.db.data().allBudgets().isEmpty() })
         runBlocking { services.funds.create("Trip", com.example.hisaabkitaab.data.local.FundKind.PERSONAL, null) }

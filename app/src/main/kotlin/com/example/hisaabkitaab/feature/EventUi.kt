@@ -116,7 +116,7 @@ fun EventPick(events: List<EventTotal>, selected: String?, onPick: (String?) -> 
     val shown = events.filter { !it.archived || it.id == selected }
     if (shown.isEmpty()) return
     val none = stringResource(R.string.no_event)
-    Picker(stringResource(R.string.event), listOf<EventTotal?>(null) + shown, shown.find { it.id == selected }, { it?.name ?: none }, false) { onPick(it?.id) }
+    Picker(stringResource(R.string.event), listOf<EventTotal?>(null) + shown, shown.find { it.id == selected }, { it?.name ?: none }, false, LocalIsland.current.lilac to Icons.Outlined.Celebration) { onPick(it?.id) }
 }
 
 data class MonthReview(

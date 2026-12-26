@@ -124,7 +124,7 @@ fun ActivityScreen(vm: LedgerViewModel, rows: List<ActivityRow>?, accounts: List
     var query by rememberSaveable { mutableStateOf(f.query) } // Local, so typing never waits for the search.
     var filtering by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(query, { query = it; vm.filter.value = f.copy(query = it) }, Modifier.fillMaxWidth().padding(horizontal = PageSide), shape = CircleShape, colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest, focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest, unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent),
+        OutlinedTextField(query, { query = it; vm.filter.value = f.copy(query = it) }, Modifier.fillMaxWidth().padding(horizontal = PageSide), shape = CircleShape, colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest, focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
             label = { Text(stringResource(R.string.search)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true,
             trailingIcon = if (query.isEmpty()) null else ({ IconButton({ query = ""; vm.filter.value = f.copy(query = "") }) { Icon(Icons.Outlined.Close, stringResource(R.string.clear_search)) } }))
         Row(Modifier.padding(top = 4.dp).horizontalScroll(rememberScrollState()).padding(horizontal = PageSide), Arrangement.spacedBy(8.dp)) {
@@ -198,7 +198,7 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
             Text(stringResource(R.string.cashflow_note), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
         } }
         if (trend.any { it.income > 0 || it.spending > 0 }) item { Panel {
-            Text(stringResource(R.string.trend_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.trend_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             TrendChart(trend, o.period) { if (it in vm.months.value) vm.period.value = it }
         } }
         item { val c = LocalIsland.current; StoneRow({ Stone(c.blue, Icons.Outlined.EventAvailable, 46.dp, c.ink) }, stringResource(R.string.monthly_review), stringResource(R.string.before_closing), onReviewMonth) }

@@ -46,6 +46,8 @@ abstract class ScreenTest {
     protected fun messageGone() { wait("Undo"); ui.mainClock.advanceTimeBy(11_000); gone("Undo") }
     /** Scrolls the list on screen until [t] is there. */
     protected fun reveal(t: String) { ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(t, substring = true)) }
+    /** Scrolls to a row that can be tapped, not to a sentence that mentions it. */
+    protected fun revealRow(t: String) { ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(t) and hasClickAction()); ui.waitForIdle() }
     protected fun field(label: String) = ui.onNode(hasText(label) and hasSetTextAction())
     protected fun type(label: String, text: String) { ui.waitUntilAtLeastOneExists(hasText(label) and hasSetTextAction(), 10_000)
         runCatching { field(label).performScrollTo() }; field(label).performTextReplacement(text) }

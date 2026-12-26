@@ -61,7 +61,7 @@ private val Bricolage = FontFamily(face(400), face(500), face(600), face(700))
 
 private fun TextStyle.ours() = copy(fontFamily = Bricolage)
 private val Type = Typography().run { copy(
-    displayLarge.ours(), displayMedium.ours(), displaySmall.ours(), headlineLarge.ours(), headlineMedium.ours(), headlineSmall.ours(),
+    displayLarge.ours(), displayMedium.ours(), displaySmall.ours(), headlineLarge.ours(), headlineMedium.ours(), headlineSmall.ours().copy(fontWeight = FontWeight.Bold),
     titleLarge.ours().copy(fontWeight = FontWeight.Bold), titleMedium.ours().copy(fontWeight = FontWeight.SemiBold), titleSmall.ours(),
     bodyLarge.ours().copy(letterSpacing = titleLarge.letterSpacing), bodyMedium.ours().copy(letterSpacing = titleLarge.letterSpacing), bodySmall.ours(), labelLarge.ours().copy(fontWeight = FontWeight.SemiBold), labelMedium.ours(), labelSmall.ours()) }
 

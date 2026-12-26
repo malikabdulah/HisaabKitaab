@@ -26,7 +26,7 @@ fun FormSheet(changed: Boolean, onDismiss: () -> Unit, content: @Composable () -
     var asking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { v -> if (v == SheetValue.Hidden && dirty) { asking = true; false } else true })
-    ModalBottomSheet({ if (dirty) asking = true else onDismiss() }, sheetState = state) { content() }
+    ModalBottomSheet({ if (dirty) asking = true else onDismiss() }, sheetState = state, containerColor = MaterialTheme.colorScheme.background) { content() }
     val keep: () -> Unit = { asking = false; scope.launch { state.show() } }
     if (asking) AlertDialog(keep, { TextButton(keep) { Text(stringResource(R.string.keep_editing)) } }, dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.discard)) } },
         title = { Text(stringResource(R.string.discard_title)) }, text = { Text(stringResource(R.string.discard_body)) })

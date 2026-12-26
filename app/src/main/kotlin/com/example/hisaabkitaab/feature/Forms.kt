@@ -1,5 +1,9 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
+import com.example.hisaabkitaab.core.ui.LocalIsland
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -68,13 +72,13 @@ internal fun failure(r: CommandResult) = if (r is CommandResult.Dependent) R.str
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Composable (T) -> String, error: Boolean, onPick: (T) -> Unit) {
+internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Composable (T) -> String, error: Boolean, stone: Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.vector.ImageVector>? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it }) {
         // A null option is a real choice ("Any", "Not used"), so show its name rather than a blank field.
         @Suppress("UNCHECKED_CAST") val shown = if (selected != null || options.any { it == null }) name(selected as T) else ""
         OutlinedTextField(shown, {}, Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            readOnly = true, label = { Text(label) }, isError = error, singleLine = true,
+            readOnly = true, label = { Text(label) }, isError = error, singleLine = true, leadingIcon = stone?.let { (color, icon) -> { FieldStone(color, icon) } },
             supportingText = if (error) ({ Text(stringResource(R.string.err_choose)) }) else null,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
         ExposedDropdownMenu(open, { open = false }) {
@@ -133,34 +137,31 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
         LaunchedEffect(Unit) { if (edit == null && draft?.amountMinor == null && preset?.due == null) focus.requestFocus() }
         Column(Modifier.padding(horizontal = PageSide).imePadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-            if (edit != null) Text(stringResource(R.string.edit_transaction), style = MaterialTheme.typography.titleLarge)
-            // A due date fixes the type, so it cannot be settled by something unrelated.
-            if (preset?.due != null) Text(stringResource(R.string.settles_due, preset.due.item.title, shortDate(preset.due.dueDay)), style = MaterialTheme.typography.titleMedium)
-            else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                AddType.entries.forEachIndexed { i, t ->
-                    SegmentedButton(type == t, { type = t; chosenCategory = null }, SegmentedButtonDefaults.itemShape(i, AddType.entries.size)) { Text(addTypeLabel(t)) }
-                }
+            val isle = LocalIsland.current
+            val invalid = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
+            PageIsland(when (type) { AddType.EXPENSE -> isle.yellow; AddType.INCOME -> isle.land; AddType.TRANSFER -> isle.lilac }) {
+                if (edit != null) Text(stringResource(R.string.edit_transaction), style = MaterialTheme.typography.titleLarge)
+                // A due date fixes the type, so it cannot be settled by something unrelated.
+                if (preset?.due != null) Text(stringResource(R.string.settles_due, preset.due.item.title, shortDate(preset.due.dueDay)), style = MaterialTheme.typography.titleMedium)
+                else IslandTabs(AddType.entries, type, { addTypeLabel(it) }) { type = it; chosenCategory = null }
+                AmountEntry(amount, stringResource(R.string.amount), invalid?.reason, Modifier.focusRequester(focus)) { amount = it }
             }
             if (edit == null && preset?.due == null) Row(Modifier.bleed().horizontalScroll(rememberScrollState()).padding(horizontal = PageSide), Arrangement.spacedBy(8.dp)) {
                 // For a captured alert, only offer types that fit the direction the money moved.
                 MoreKind.entries.filter { draft == null || draft.direction == null || it != MoreKind.PAID_FOR_ME && it.moneyIn == (draft.direction == Direction.CREDIT) }
-                    .forEach { k -> AssistChip({ onMore(k) }, { Text(stringResource(k.label)) }) }
+                    .forEach { k -> SoftChip(stringResource(k.label)) { onMore(k) } }
             }
-            val invalid = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
-            OutlinedTextField(amount, { amount = it.take(24) }, Modifier.fillMaxWidth().focusRequester(focus), textStyle = MaterialTheme.typography.headlineMedium.merge(Tabular).copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), label = { Text(stringResource(R.string.amount)) },
-                prefix = { Text("Rs. ") }, singleLine = true, isError = invalid != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                supportingText = invalid?.let { { Text(stringResource(amountError(it.reason))) } })
             Picker(stringResource(when (type) { AddType.EXPENSE -> R.string.paid_from; AddType.INCOME -> R.string.received_in; else -> R.string.from_account }),
-                accounts.filter { type != AddType.INCOME || it.kind.isLiquid }, accounts.find { it.id == from }, { it.name }, tried && accounts.none { it.id == from }) { chosenFrom = it.id }
+                accounts.filter { type != AddType.INCOME || it.kind.isLiquid }, accounts.find { it.id == from }, { it.name }, tried && accounts.none { it.id == from }, accounts.find { it.id == from }.let { a -> (a?.let { accountColor(it.kind, isle) } ?: isle.white) to (a?.let { accountIcon(it.kind) } ?: Icons.Outlined.AccountBalanceWallet) }) { chosenFrom = it.id }
             if (type == AddType.TRANSFER)
-                Picker(stringResource(R.string.to_account), accounts.filter { it.id != from }, accounts.find { it.id == to }, { it.name }, tried && to == null) { to = it.id }
+                Picker(stringResource(R.string.to_account), accounts.filter { it.id != from }, accounts.find { it.id == to }, { it.name }, tried && to == null, accounts.find { it.id == to }.let { a -> (a?.let { accountColor(it.kind, isle) } ?: isle.white) to (a?.let { accountIcon(it.kind) } ?: Icons.Outlined.AccountBalanceWallet) }) { to = it.id }
             else if (!held) {
-                Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null) { chosenCategory = it.id }
+                Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null, isle.yellow to Icons.Outlined.Category) { chosenCategory = it.id }
             }
-            OutlinedTextField(title, { chosenTitle = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, singleLine = true)
+            OutlinedTextField(title, { chosenTitle = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, leadingIcon = { FieldStone(isle.white, Icons.Outlined.Edit) }, singleLine = true)
             if (type != AddType.TRANSFER && usableFunds.isNotEmpty()) {
                 val none = stringResource(R.string.no_fund)
-                Picker(stringResource(if (type == AddType.INCOME) R.string.put_in_fund else R.string.pay_from_fund), listOf<FundBalance?>(null) + usableFunds, fund, { it?.name ?: none }, false) { chosenFund = it?.id; fundTouched = true }
+                Picker(stringResource(if (type == AddType.INCOME) R.string.put_in_fund else R.string.pay_from_fund), listOf<FundBalance?>(null) + usableFunds, fund, { it?.name ?: none }, false, isle.land to Icons.Outlined.Savings) { chosenFund = it?.id; fundTouched = true }
                 if (fund != null) Text(stringResource(if (held) (if (type == AddType.INCOME) R.string.held_in_help else R.string.held_out_help) else R.string.in_this_fund, money(fund.balanceMinor)), style = MaterialTheme.typography.bodyMedium)
             }
             val used = buildSet { if (chosenCategory == null && ruleCategory != null) add(RuleField.CATEGORY); if (chosenFrom == null && ruleAccount != null) add(RuleField.ACCOUNT)
@@ -172,12 +173,12 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
             if (active && draft?.accountHint != null && from != null && from != ruleAccount) Row(Modifier.fillMaxWidth().clickableRow { rememberAccount = !rememberAccount }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(rememberAccount, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.remember_account, accounts.find { it.id == from }?.name.orEmpty(), draft.accountHint)) }
             if (type == AddType.TRANSFER) {
-                OutlinedTextField(fee, { fee = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.fee_optional)) }, prefix = { Text("Rs. ") }, singleLine = true,
+                OutlinedTextField(fee, { fee = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.fee_optional)) }, leadingIcon = { FieldStone(isle.peach, Icons.Outlined.Percent) }, prefix = { Text("Rs. ") }, singleLine = true,
                     isError = feeMinor == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = if (feeMinor == null) ({ Text(optionalProblem(fee) ?: stringResource(R.string.err_amount_invalid)) }) else null)
                 if (feeMinor != null && feeMinor > 0) Picker(stringResource(R.string.fee_category), categories.filter { it.direction == CategoryDirection.EXPENSE }, categories.find { it.id == feeCategory }, { it.name }, false) { feeCategory = it.id }
             }
             if (type == AddType.EXPENSE && !held) EventPick(events, event) { event = it }
-            OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
+            OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, leadingIcon = { FieldStone(isle.white, Icons.AutoMirrored.Outlined.Notes) }, maxLines = 4)
             if (epochDay > LocalDate.now().toEpochDay()) Text(stringResource(R.string.future_date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val source = accounts.find { it.id == from }
             // Editing gives back what this entry already took from the account.

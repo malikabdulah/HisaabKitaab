@@ -1,5 +1,9 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import com.example.hisaabkitaab.core.ui.*
 import androidx.activity.compose.BackHandler
@@ -42,7 +46,9 @@ fun shortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(Da
 @Composable
 fun DateButton(text: String, epochDay: Long?, max: Long = DayLimits.entryMax(), min: Long? = null, onPick: (Long) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton({ open = true }) { Text(text) }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).clickableRow { open = true }.heightIn(min = 56.dp).padding(end = 16.dp), Arrangement.spacedBy(10.dp), androidx.compose.ui.Alignment.CenterVertically) {
+        FieldStone(LocalIsland.current.blue, Icons.Outlined.Event); Text(text, Modifier.weight(1f).padding(start = 2.dp), style = MaterialTheme.typography.bodyLarge)
+    }
     if (open) {
         val last = maxOf(max, epochDay ?: max); val first = minOf(min ?: DayLimits.entryMin(), epochDay ?: last, last)
         val years = LocalDate.ofEpochDay(first).year..LocalDate.ofEpochDay(last).year

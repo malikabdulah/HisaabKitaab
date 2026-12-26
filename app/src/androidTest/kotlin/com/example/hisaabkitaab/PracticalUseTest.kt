@@ -109,9 +109,9 @@ class PracticalUseTest : ScreenTest() {
     @Test fun keyboardNeverCoversAPlanningForm() {
         shell("settings put secure show_ime_with_hard_keyboard 1")
         ui.onNode(hasText("a day left", substring = true) and hasClickAction()).performClick(); wait("Extra to keep back"); boxesStayVisible("Available to spend"); again()
-        tab("Insights"); reveal("Set a budget"); tap("Set a budget"); boxesStayVisible("Budget"); again()
-        tab("Insights"); reveal("Add an event"); tap("Add an event"); boxesStayVisible("Event"); again()
-        tab("Wallets"); reveal("Add a fund"); tap("Add a fund"); boxesStayVisible("Fund")
+        tab("Insights"); revealRow("Set a budget"); tap("Set a budget"); boxesStayVisible("Budget"); again()
+        tab("Insights"); revealRow("Add an event"); tap("Add an event"); boxesStayVisible("Event"); again()
+        tab("Wallets"); revealRow("Add a fund"); tap("Add a fund"); boxesStayVisible("Fund")
     }
     @Test fun keyboardNeverCoversASettingsForm() {
         shell("settings put secure show_ime_with_hard_keyboard 1")

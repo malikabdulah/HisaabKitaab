@@ -1,5 +1,7 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.*
 import com.example.hisaabkitaab.core.ui.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -52,7 +54,7 @@ private val NameList = listSaver<androidx.compose.runtime.snapshots.SnapshotStat
 @Composable
 private fun PersonChips(people: List<PersonBalance>, taken: List<String>, onPick: (String) -> Unit) {
     val free = people.filter { p -> !p.archived && taken.none { it.equals(p.name, true) } }
-    if (free.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { free.forEach { p -> SuggestionChip({ onPick(p.name) }, { Text(p.name) }) } }
+    if (free.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { free.forEach { p -> SoftChip(p.name) { onPick(p.name) } } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,8 +97,12 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
     FormSheet(filled != initially && !saving, onDismiss) {
         Column(Modifier.padding(horizontal = PageSide).imePadding()) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(kind.label), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(kind.help), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val isle = LocalIsland.current; val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
+                PageIsland(if (kind.moneyIn) isle.land else isle.blue) {
+                    Text(stringResource(kind.label), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(kind.help), style = MaterialTheme.typography.bodyMedium)
+                    AmountEntry(amount, stringResource(if (kind == MoreKind.SPLIT) R.string.total_bill else R.string.amount), bad?.reason) { amount = it }
+                }
                 if (kind == MoreKind.REFUND) {
                     refund?.let { r ->
                         Text(stringResource(R.string.refund_of, r.title), style = MaterialTheme.typography.titleMedium)
@@ -105,10 +111,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                     } ?: RefundChoice(vm, unlinked, { unlinked = it }) { refund = it; if (start.draft == null) amount = Money.toInput(it.remaining) }
                     ask(stringResource(R.string.err_refund_choose), tried && refund == null && !unlinked)
                 }
-                val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
-                OutlinedTextField(amount, { amount = it.take(24) }, Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.headlineMedium.merge(Tabular).copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), label = { Text(stringResource(if (kind == MoreKind.SPLIT) R.string.total_bill else R.string.amount)) }, prefix = { Text("Rs. ") },
-                    singleLine = true, isError = bad != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = bad?.let { { Text(stringResource(amountError(it.reason))) } })
-                if (kind != MoreKind.PAID_FOR_ME) Picker(stringResource(if (kind.moneyIn) R.string.received_in else R.string.paid_from), usable, usable.find { it.id == account }, { it.name }, tried && account == null) { account = it.id }
+                if (kind != MoreKind.PAID_FOR_ME) Picker(stringResource(if (kind.moneyIn) R.string.received_in else R.string.paid_from), usable, usable.find { it.id == account }, { it.name }, tried && account == null, usable.find { it.id == account }.let { a -> (a?.let { accountColor(it.kind, isle) } ?: isle.white) to (a?.let { accountIcon(it.kind) } ?: Icons.Outlined.AccountBalanceWallet) }) { account = it.id }
 
                 if (kind == MoreKind.SPLIT) {
                     var fresh by rememberSaveable { mutableStateOf("") }
@@ -116,7 +119,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                     Text(stringResource(R.string.split_with), style = MaterialTheme.typography.titleMedium)
                     names.forEachIndexed { i, n ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(n, Modifier.weight(1f))
+                            NameStone(n, isle.blue, 40.dp); Text(n, Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             if (mode == SplitMode.EQUAL) split?.let { Text(formatPkr(it.others[i]), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) }
                             else OutlinedTextField(values[i], { values[i] = it.take(16) }, Modifier.width(140.dp), singleLine = true, label = { Text(stringResource(if (mode == SplitMode.PERCENT) R.string.percent else R.string.amount)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
@@ -125,7 +128,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                     }
                     PersonChips(people, names) { addName(it) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(fresh, { fresh = it.take(60) }, Modifier.weight(1f), label = { Text(stringResource(R.string.person_name)) }, singleLine = true)
+                        OutlinedTextField(fresh, { fresh = it.take(60) }, Modifier.weight(1f), label = { Text(stringResource(R.string.person_name)) }, leadingIcon = { FieldStone(isle.blue, Icons.Outlined.Person) }, singleLine = true)
                         TextButton({ addName(fresh) }, enabled = fresh.isNotBlank()) { Text(stringResource(R.string.add_person)) }
                     }
                     ask(stringResource(R.string.err_split_people), tried && names.isEmpty())
@@ -138,7 +141,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                     ask(stringResource(R.string.err_split), tried && names.isNotEmpty() && minor != null && split == null)
                 } else if (kind != MoreKind.REFUND) {
                     if (start.person == null) {
-                        OutlinedTextField(person, { person = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.person_name)) }, singleLine = true, isError = tried && person.isBlank(),
+                        OutlinedTextField(person, { person = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.person_name)) }, leadingIcon = { FieldStone(isle.blue, Icons.Outlined.Person) }, singleLine = true, isError = tried && person.isBlank(),
                             supportingText = if (tried && person.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
                         PersonChips(people.filter { when (kind) { MoreKind.GOT_BACK -> it.owesMe > 0; MoreKind.PAID_BACK -> it.iOwe > 0; else -> true } }, listOf(person.trim())) { person = it }
                     } else Text(start.person.name, style = MaterialTheme.typography.titleMedium)
@@ -150,10 +153,10 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                 if (kind == MoreKind.REFUND && fund != null) Row(Modifier.fillMaxWidth().clickableRow { toFund = !toFund }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(toFund, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.refund_to_fund, fund.name)) }
                 if (kind == MoreKind.SPLIT || kind == MoreKind.PAID_FOR_ME || kind == MoreKind.REFUND && refund == null && unlinked)
-                    Picker(stringResource(R.string.category), expense, expense.find { it.id == category }, { it.name }, tried && category == null) { category = it.id }
+                    Picker(stringResource(R.string.category), expense, expense.find { it.id == category }, { it.name }, tried && category == null, isle.yellow to Icons.Outlined.Category) { category = it.id }
                 if (kind == MoreKind.SPLIT || kind == MoreKind.PAID_FOR_ME) EventPick(events, event) { event = it }
-                OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, singleLine = true)
-                OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
+                OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, leadingIcon = { FieldStone(isle.white, Icons.Outlined.Edit) }, singleLine = true)
+                OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, leadingIcon = { FieldStone(isle.white, Icons.AutoMirrored.Outlined.Notes) }, maxLines = 4)
                 EntryNotes(usable.find { it.id == account }.takeIf { kind != MoreKind.PAID_FOR_ME }, if (kind.moneyIn) null else minor, day)
                 // Money cannot come back before it was spent.
                 LaunchedEffect(refund) { refund?.let { if (day < it.epochDay) day = it.epochDay } }
