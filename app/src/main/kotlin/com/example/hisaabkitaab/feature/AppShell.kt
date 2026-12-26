@@ -171,7 +171,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 snackbarHost = { SnackbarHost(snack) { Snackbar(it, shape = RoundedCornerShape(16.dp)) } },
                 bottomBar = { BarSpace() },
             ) { inner ->
-                if (home) HomeScreen(vm, overview, scale, pad, bar == BarMode.PAD, homeList, inner.calculateBottomPadding(), budgets, drafts?.size ?: 0, plan, due, people, toReview, HomeActions(
+                if (home) HomeScreen(vm, overview, scale, pad, bar == BarMode.PAD, homeList, inner.calculateBottomPadding(), allCategories, budgets, drafts?.size ?: 0, plan, due, people, toReview, HomeActions(
                     hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settings = true }, plan = { planning = true }, regular = { regular = true }, people = { tab = Tab.WALLETS },
                     reviewMonth = { toReview?.let { vm.period.value = it; closing = true } },
                     seeAll = { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY },

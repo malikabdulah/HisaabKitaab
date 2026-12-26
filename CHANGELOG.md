@@ -3,9 +3,11 @@
 ## Unreleased
 
 - Home: a shop scale weighs this month's income against your spending. It moves when you add, change or reverse something, and a sentence under the balance says how far ahead or overspent you are. Hidden amounts leave it level and empty.
-- Tap Income or Personal spending, or a pan, to list what is on it, heaviest first. A shared bill counts only your share. Tap an entry to change its amount, reverse it or see its details.
+- Each pan holds one weight per category, account or shop, whichever you choose, with the heaviest at the bottom. A new entry lands on top, then joins its group.
+- Tap Income or Personal spending, or a pan, to see what is on it, heaviest first, with each group's share. A shared bill counts only your share. Tap an entry to change its amount, reverse it or see its details.
+- Both sides show the difference from the month before, and recent activity is grouped by day.
 - The + in the navigation bar opens into a menu. Expense and Income turn it into a number pad, and the scale shows the result while you type. Nothing is recorded until you tap Add, and Undo takes it back. "More details" opens the full form.
-- New green colours in the whole app, and the Anek Latin typeface, which is bundled so the app still needs no internet.
+- New rose colours in the whole app, with one colour for income and one for spending, and the Anek Latin typeface, which is bundled so the app still needs no internet.
 - Recent transactions say "Today" and "Yesterday".
 - New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
 - SMS apps that list several unread messages together are read one message at a time, and a message shown again is not added twice.

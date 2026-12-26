@@ -7,15 +7,16 @@ import kotlin.math.tanh
 
 enum class Side { INCOME, SPENDING }
 
-/** One entry on the scale. */
-data class Weight(val id: String, val side: Side, val minor: Long)
+/** One entry on the scale. Entries of the same [group] stand on the pan as a single weight. */
+data class Weight(val id: String, val side: Side, val minor: Long, val group: String = id)
 
 /** An amount being typed. With an [editing] id it stands in for that entry instead of adding to it. */
 data class Draft(val side: Side, val minor: Long, val editing: String? = null)
 
 /** A weight as drawn. Lengths are in the drawing's own units, which are dp on a 360 dp wide phone. */
-class Layer internal constructor(val key: String, var height: Float, var lift: Float, var alpha: Float) {
+class Layer internal constructor(val key: String, var height: Float, /** Height above the pan. */ var base: Float, /** Extra height while falling or leaving. */ var lift: Float, var alpha: Float) {
     internal var target = 0f
+    internal var targetBase = 0f
     internal var fall = 0f
     var ghost = false; internal set
     var leaving = false; internal set
@@ -24,7 +25,9 @@ class Layer internal constructor(val key: String, var height: Float, var lift: F
 /**
  * A shop scale that weighs income against spending. Only for drawing: exact figures always come from the ledger.
  *
- * The beam is a damped spring, the pans swing from it, and new weights drop onto their pan.
+ * Stacking: one weight per group, the heaviest at the bottom, each as tall as its share of the heavier side.
+ * Groups too light to see share one weight. A new entry lands on top, rests, then joins its group, and the
+ * pile slides into its new order. The beam is a damped spring and the pans swing from it.
  */
 class Tarazu {
     /** Degrees; positive leans towards spending. */
@@ -35,9 +38,12 @@ class Tarazu {
     private val swingSpeed = FloatArray(2)
     private val piles = Array(2) { mutableListOf<Layer>() }
     private var period: Any? = null
+    private var weights = emptyList<Weight>()
+    private var draft: Draft? = null
+    private var hidden = false
     private val seen = mutableSetOf<String>()
-    /** Entries that arrived while looking, in order. They stay on top of the pile where they landed. */
-    private val fresh = mutableListOf<String>()
+    /** Entries still on top of the pile, with the time each has left before it joins its group. */
+    private val guests = LinkedHashMap<String, Float>()
 
     fun layers(side: Side): List<Layer> = piles[side.ordinal]
     fun swing(side: Side) = swing[side.ordinal]
@@ -45,52 +51,61 @@ class Tarazu {
     /** Puts [weights] on the pans. Hidden amounts leave it level and empty, so the picture gives nothing away. */
     fun load(period: Any, weights: List<Weight>, draft: Draft?, hidden: Boolean) {
         val first = this.period != period
-        if (first) { this.period = period; piles.forEach { it.clear() }; seen.clear(); fresh.clear() }
-        val ids = weights.mapTo(mutableSetOf()) { it.id }
-        val arrived = if (first) emptyList() else weights.filter { it.id !in seen }
-        fresh.retainAll(ids); arrived.forEach { if (it.id !in fresh) fresh += it.id }
+        if (first) { this.period = period; piles.forEach { it.clear() }; seen.clear(); guests.clear() }
+        val arrived = if (first || hidden) emptyList() else weights.filter { it.id !in seen && it.minor > 0 }
+        val ids = weights.mapTo(HashSet()) { it.id }
+        guests.keys.retainAll(ids); arrived.forEach { guests[it.id] = REST }
         seen.clear(); seen += ids
+        this.weights = weights; this.draft = draft; this.hidden = hidden
 
-        val shown = weights.map { if (draft?.editing == it.id) it.copy(minor = draft.minor) else it } +
-            listOfNotNull(draft?.takeIf { it.editing == null && it.minor > 0 }?.let { Weight(DRAFT, it.side, it.minor) })
-        val totals = Side.entries.map { s -> max(0L, shown.filter { it.side == s }.sumOf { it.minor }) }
+        // What was being typed has just been saved, so its outline becomes the weight rather than a second one falling.
+        for (side in Side.entries) {
+            val landed = arrived.singleOrNull { it.side == side } ?: continue
+            if (draft?.side == side) continue
+            val pile = piles[side.ordinal]
+            val g = pile.indexOfFirst { it.ghost && !it.leaving }
+            if (g >= 0) { pile[g] = Layer(landed.id, pile[g].height, pile[g].base, 0f, 1f); speed += sign(side) * min(40f, 14f + landed.minor * 6e-6f) }
+        }
+        arrange(arrived.mapTo(HashSet()) { it.id })
+    }
+
+    private fun arrange(dropping: Set<String> = emptySet()) {
+        val shown = weights.map { if (draft?.editing == it.id) it.copy(minor = draft!!.minor) else it }
+        val extra = draft?.takeIf { it.editing == null && it.minor > 0 }
+        val totals = Side.entries.map { s -> max(0L, shown.filter { it.side == s }.sumOf { it.minor } + (extra?.takeIf { it.side == s }?.minor ?: 0L)) }
         val heavier = max(totals[0], totals[1])
         goal = if (hidden || heavier == 0L) 0f else TILT * tanh(1.7f * ((totals[1] - totals[0]).toDouble() / heavier).toFloat())
 
         for (side in Side.entries) {
             val pile = piles[side.ordinal]
-            val mine = shown.filter { it.side == side && it.minor > 0 }
-            // Refunds take weight off the whole pan, so the pile is as tall as the total and not as the sum of its parts.
-            val sum = mine.sumOf { it.minor }
-            val unit = if (hidden || sum == 0L) 0.0 else TALLEST / max(heavier, FLOOR).toDouble() * totals[side.ordinal] / sum
             val ghostId = draft?.takeIf { it.side == side }?.let { it.editing ?: DRAFT }
-
-            // What was being typed has just been saved, so its outline becomes the weight rather than a second one falling.
-            val landed = arrived.singleOrNull { it.side == side && it.minor > 0 }
-            if (landed != null && ghostId == null) pile.find { it.ghost && !it.leaving }?.let { g ->
-                pile[pile.indexOf(g)] = Layer(landed.id, g.height, 0f, 1f)
-                speed += sign(side) * min(40f, 14f + landed.minor * 6e-6f)
+            val mine = shown.filter { it.side == side }
+            val (own, settled) = mine.partition { it.id == ghostId || it.id in guests }
+            // A refund lightens its own group first. If a group ends up below zero, the rest of the pan carries it.
+            val groups = settled.groupBy { it.group }.mapValues { (_, l) -> l.sumOf { it.minor } }.filterValues { it > 0 }
+            val top = own.filter { it.minor > 0 }.map { it.id to it.minor } + listOfNotNull(extra?.takeIf { it.side == side }?.let { DRAFT to it.minor })
+            val sum = groups.values.sum() + top.sumOf { it.second }
+            val unit = if (hidden || sum == 0L) 0.0 else TALLEST / max(heavier, FLOOR).toDouble() * totals[side.ordinal] / sum
+            val (light, heavy) = groups.toList().partition { it.second * unit < SMALLEST }
+            val standing = heavy.map { (g, v) -> g to v * unit } + when {
+                light.isEmpty() -> emptyList()
+                light.size == 1 -> listOf(light[0].first to light[0].second * unit)
+                else -> listOf(OTHERS to light.sumOf { it.second } * unit)
             }
+            val want = standing.sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first }) +
+                top.sortedBy { (id, _) -> if (id == DRAFT) Int.MAX_VALUE else guests.keys.indexOf(id) }.map { (id, v) -> id to if (hidden) 0.0 else max(2.0, v * unit) }
 
-            val (own, usual) = mine.partition { it.id in fresh || it.id == ghostId }
-            val (tiny, big) = usual.sortedByDescending { it.minor }.partition { it.minor * unit < SMALLEST }
-            // Entries too light to see are drawn as one weight, so the pile never looks heavier than it is.
-            val want = buildList {
-                big.forEach { add(it.id to it.minor * unit) }
-                if (tiny.size == 1) add(tiny[0].id to tiny[0].minor * unit) else if (tiny.isNotEmpty()) add(REST to tiny.sumOf { it.minor } * unit)
-                own.sortedBy { if (it.id == DRAFT) Int.MAX_VALUE else fresh.indexOf(it.id) }.forEach { add(it.id to if (hidden) 0.0 else max(2.0, it.minor * unit)) }
-            }
-            val keys = want.mapTo(mutableSetOf()) { it.first }
+            val keys = want.mapTo(HashSet()) { it.first }
             val old = pile.toList()
             pile.clear()
+            var base = 0f
             want.forEach { (key, h) ->
-                val drops = arrived.any { it.id == key }
                 val layer = old.find { it.key == key && !it.leaving }
-                    ?: if (drops && !hidden) Layer(key, h.toFloat(), 74f, 0f) else Layer(key, 0f, 0f, 1f)
-                layer.target = h.toFloat(); layer.ghost = key == ghostId
-                pile += layer
+                    ?: if (key in dropping && !hidden) Layer(key, h.toFloat(), base, 74f, 0f) else Layer(key, 0f, base, 0f, 1f)
+                layer.target = h.toFloat(); layer.targetBase = base; layer.ghost = key == ghostId
+                base += h.toFloat(); pile += layer
             }
-            old.filter { it.leaving || it.key !in keys }.forEach { it.leaving = true; it.target = it.height; pile += it }
+            old.filter { it.leaving || it.key !in keys }.forEach { it.leaving = true; pile += it }
         }
     }
 
@@ -115,36 +130,50 @@ class Tarazu {
             while (each.hasNext()) {
                 val l = each.next()
                 if (l.leaving) {
-                    l.lift += 260 * dt; l.alpha -= 5 * dt; busy = true
+                    // One that joined its group fades where it stands; one that was removed lifts away.
+                    if (l.key in joined) l.alpha -= 7 * dt else { l.lift += 260 * dt; l.alpha -= 5 * dt }
+                    busy = true
                     if (l.alpha <= 0) each.remove()
                     continue
                 }
                 if (l.alpha < 1) { l.alpha = min(1f, l.alpha + 7 * dt); busy = true }
-                l.height += (l.target - l.height) * min(1f, 14 * dt)
-                if (abs(l.target - l.height) > .05f) busy = true else l.height = l.target
+                val ease = min(1f, 14 * dt)
+                l.height += (l.target - l.height) * ease; l.base += (l.targetBase - l.base) * ease
+                if (abs(l.target - l.height) > .05f || abs(l.targetBase - l.base) > .05f) busy = true else { l.height = l.target; l.base = l.targetBase }
                 if (l.lift > 0) {
                     l.fall += 1500 * dt; l.lift -= l.fall * dt; busy = true
                     if (l.lift <= 0) { l.lift = 0f; l.fall = 0f; speed += sign(side) * min(46f, 16 + l.height * 1.1f) }
                 }
             }
         }
+        if (guests.isNotEmpty()) {
+            busy = true
+            guests.keys.toList().forEach { guests[it] = guests.getValue(it) - dt }
+            val ready = guests.filterValues { it <= 0 }.keys.toList()
+            if (ready.isNotEmpty()) { guests.keys.removeAll(ready.toSet()); joined.clear(); joined += ready; arrange() }
+        }
         return busy
     }
+    private val joined = mutableSetOf<String>()
 
     /** Straight to the resting position, for people who turned animations off. */
     fun settle() {
+        guests.clear(); arrange()
         angle = goal; speed = 0f; swing.fill(0f); swingSpeed.fill(0f)
-        piles.forEach { p -> p.removeAll { it.leaving }; p.forEach { it.height = it.target; it.lift = 0f; it.fall = 0f; it.alpha = 1f } }
+        piles.forEach { p -> p.removeAll { it.leaving }; p.forEach { it.height = it.target; it.base = it.targetBase; it.lift = 0f; it.fall = 0f; it.alpha = 1f } }
     }
 
     private fun sign(side: Side) = if (side == Side.SPENDING) 1f else -1f
 
     companion object {
-        const val DRAFT = "draft"
-        const val REST = "rest"
+        const val DRAFT = "\u0000draft"
+        const val OTHERS = "\u0000others"
         private const val TILT = 12.5f
         private const val TALLEST = 66.0
-        private const val SMALLEST = 2.2
+        /** A weight thinner than this cannot be told apart from its neighbours. */
+        private const val SMALLEST = 4.5
+        /** How long a new entry stands on its own before it joins its group. */
+        private const val REST = 1.1f
         /** Below this a month's pile is drawn low, so a few small entries do not look like a fortune. */
         private const val FLOOR = 2_000_000L
     }

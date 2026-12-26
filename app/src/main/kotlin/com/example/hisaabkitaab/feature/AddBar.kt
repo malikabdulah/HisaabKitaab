@@ -25,7 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -43,6 +46,7 @@ import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.core.money.Money
 import com.example.hisaabkitaab.core.ui.LocalAccents
 import com.example.hisaabkitaab.core.ui.OnBar
+import com.example.hisaabkitaab.core.ui.WeightShape
 import com.example.hisaabkitaab.data.local.AccountBalance
 import com.example.hisaabkitaab.data.local.CategoryDirection
 import com.example.hisaabkitaab.data.local.CategoryEntity
@@ -100,6 +104,7 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
 }
 
 private val BarHeight = 68.dp
+private val AddWidth = 74.dp
 private val Swift = CubicBezierEasing(.2f, 0f, 0f, 1f)
 
 /** Room to keep free at the bottom of a screen so nothing ends underneath the bar. */
@@ -128,24 +133,31 @@ fun AddBar(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Behind the menu a tap closes it. Behind the pad it does nothing, so a stray touch cannot lose what was typed.
             if (open) Box(Modifier.fillMaxSize().pointerInput(mode) { detectTapGestures { if (mode == BarMode.MENU) onClose() } })
-            if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF0B120E).copy(alpha = dim)))
+            if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF130C0D).copy(alpha = dim)))
             val room = maxHeight - 96.dp
             val target = (if (mode == BarMode.PAD) (282 + 90 * large).dp else (110 + 230 * large).dp).coerceAtMost(room)
             val height by animateDpAsState(target, tween(180, easing = Swift), label = "height")
-            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp).widthIn(max = 440.dp).fillMaxWidth().height(height)
-                .graphicsLayer { shape = grow(BarHeight.toPx(), 26.dp.toPx(), grown); clip = true }.background(a.bar)) {
+            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp).widthIn(max = 440.dp).fillMaxWidth().height(height)) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
-                    if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
-                    Layer(mode == BarMode.MENU) { Menu(large, onType, onMore) }
-                    Layer(mode == BarMode.PAD) { PadKeys(pad, large, accounts, categories, onClose, onDetails, onSave) }
-                    if (!open) Row(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = 72.dp).fillMaxWidth().height(BarHeight).graphicsLayer { alpha = (1 - grown * 2.5f).coerceIn(0f, 1f) }.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-                        BarTabs.forEachIndexed { i, t -> NavItem(t, tab == i, Modifier.weight(1f)) { onTab(i) } }
+                    Box(Modifier.matchParentSize().graphicsLayer { shape = grow(BarHeight.toPx(), (AddWidth + 8.dp).toPx(), 26.dp.toPx(), grown); clip = true }.background(a.bar)) {
+                        if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
+                        Layer(mode == BarMode.MENU) { Menu(large, onType, onMore) }
+                        Layer(mode == BarMode.PAD) { PadKeys(pad, large, accounts, categories, onClose, onDetails, onSave) }
+                        if (!open) Row(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = AddWidth + 14.dp).fillMaxWidth().height(BarHeight).graphicsLayer { alpha = (1 - grown * 2.5f).coerceIn(0f, 1f) }.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+                            BarTabs.forEachIndexed { i, t -> NavItem(t, tab == i, Modifier.weight(1f)) { onTab(i) } }
+                        }
                     }
+                    // A weight waiting beside the bar. It is drawn over the panel, so it stays put while the panel grows behind it.
                     if (mode != BarMode.PAD) {
                         val add = stringResource(if (open) R.string.close_menu else R.string.add)
-                        Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(52.dp).clip(RoundedCornerShape(17.dp)).background(Color.White)
+                        val fill = lerp(MaterialTheme.colorScheme.primary, Color.White, grown); val ink = lerp(MaterialTheme.colorScheme.onPrimary, OnBar.ink, grown)
+                        Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp * grown).size(AddWidth, BarHeight).graphicsLayer { val k = 1 - .18f * grown; scaleX = k; scaleY = k }.clip(WeightShape).background(fill)
                             .clickable(role = Role.Button, onClick = if (open) onClose else onAdd).semantics { contentDescription = add }, Alignment.Center) {
-                            Icon(Icons.Outlined.Add, null, Modifier.size(28.dp).rotate(45 * grown), OnBar.ink)
+                            // Drawn rather than taken from the icon set, whose plus sits half a pixel off centre in this shape.
+                            Canvas(Modifier.size(22.dp).rotate(45 * grown)) {
+                                val w = 2.75.dp.toPx(); val half = w / 2
+                                drawLine(ink, Offset(half, center.y), Offset(size.width - half, center.y), w, StrokeCap.Round); drawLine(ink, Offset(center.x, half), Offset(center.x, size.height - half), w, StrokeCap.Round)
+                            }
                         }
                     }
                 }
@@ -154,9 +166,9 @@ fun AddBar(
     }
 }
 
-/** Shows only the bottom [collapsed] pixels of the panel, and more of it as [part] goes to 1. */
-private fun grow(collapsed: Float, corner: Float, part: Float): Shape = GenericShape { size, _ ->
-    addRoundRect(RoundRect(0f, (size.height - collapsed).coerceAtLeast(0f) * (1 - part), size.width, size.height, CornerRadius(corner)))
+/** Shows the bar, which leaves room for the + beside it, and more of the panel behind it as [part] goes to 1. */
+private fun grow(collapsed: Float, beside: Float, corner: Float, part: Float): Shape = GenericShape { size, _ ->
+    addRoundRect(RoundRect(0f, (size.height - collapsed).coerceAtLeast(0f) * (1 - part), size.width - beside * (1 - part), size.height, CornerRadius(corner)))
 }
 
 @Composable
@@ -221,8 +233,8 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
                 // The account gives way first when space is short, so the word that says what this is always shows.
                 Box(Modifier.weight(1f), Alignment.CenterEnd) {
                     Row(Modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.DropdownList) { choosing = true }.padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(if (income) R.string.into_account else R.string.from_account_name, account?.name.orEmpty()), Modifier.weight(1f, false), color = Color(0xFFC6D3CC), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Icon(Icons.Outlined.ArrowDropDown, null, tint = Color(0xFFC6D3CC))
+                        Text(stringResource(if (income) R.string.into_account else R.string.from_account_name, account?.name.orEmpty()), Modifier.weight(1f, false), color = OnBar.soft, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Outlined.ArrowDropDown, null, tint = OnBar.soft)
                     }
                     DropdownMenu(choosing, { choosing = false }) {
                         accounts.filter { !income || it.kind.isLiquid }.forEach { x -> DropdownMenuItem({ Text(x.name) }, { pad.accountId = x.id; choosing = false }) }
@@ -267,7 +279,7 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.fillMaxWidth().height(key).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { pad.press(Pad.DELETE) }, Alignment.Center) { Icon(Icons.AutoMirrored.Outlined.Backspace, stringResource(R.string.delete_digit), Modifier.size(24.dp)) }
                 Box(Modifier.fillMaxWidth().height(key * 3 + 8.dp).clip(RoundedCornerShape(16.dp)).background(OnBar.go).clickable(!pad.saving, role = Role.Button, onClick = onSave), Alignment.Center) {
-                    Text(stringResource(if (pad.editing != null) R.string.save else R.string.add), color = OnBar.onGo, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(if (pad.editing != null) R.string.save else R.string.add), color = OnBar.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

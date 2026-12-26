@@ -512,6 +512,18 @@
     <string name="scale_empty">Nothing on the scale yet</string>
     <string name="amounts_hidden">Amounts are hidden</string>
     <string name="scale_says">Scale. Income %1$s, personal spending %2$s.</string>
+    <string name="over_before">%1$s over %2$s</string>
+    <string name="under_before">%1$s under %2$s</string>
+    <string name="same_as">Same as %1$s</string>
+    <string name="group_category">Category</string>
+    <string name="group_account">Account</string>
+    <string name="group_place">Shop or person</string>
+    <string name="group_place_income">Source</string>
+    <string name="no_account_used">Paid by someone else</string>
+    <plurals name="entries"><item quantity="one">%1$d entry</item><item quantity="other">%1$d entries</item></plurals>
+    <string name="share">%1$d%%</string>
+    <string name="share_small">under 1%%</string>
+    <string name="owed_on_cards">Owed on cards</string>
     <string name="income_now">Income this month</string>
     <string name="income_in">Income in %1$s</string>
     <string name="spending_now">Spending this month</string>

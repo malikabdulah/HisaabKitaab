@@ -45,8 +45,10 @@ class HomeTest : ScreenTest() {
             services.ledger.post(EntryCommand.Expense(from, 90_000, "food.groceries"), EntryDetails(LocalDate.now(), "Rice", ""), "k2") as CommandResult.Success
             services.ledger.post(EntryCommand.Income(from, 500_000, "income.salary"), EntryDetails(LocalDate.now(), "Pay", ""), "k3") as CommandResult.Success
         }
-        wait("Rs. 3,800 ahead"); tap("Personal spending"); wait("Spending this month"); gone("Pay")
-        reveal("Rice"); row("Bread"); tap("Edit amount"); wait("Edit Bread"); repeat(3) { icon("Delete last digit") }; listOf("8", "0", "0").forEach { tap(it) }; wait("This leaves you Rs. 3,300 ahead"); tap("Save")
+        wait("Rs. 3,800 ahead"); tap("Personal spending"); wait("Shop or person"); gone("Pay")
+        // Every way of grouping adds up to the same pan.
+        wait("2 entries, 100%"); tap("Account"); wait("Bank"); wait("2 entries, 100%"); tap("Shop or person"); wait("Rice"); wait("75%"); tap("Category")
+        row("Groceries"); row("Bread"); tap("Edit amount"); wait("Edit Bread"); repeat(3) { icon("Delete last digit") }; listOf("8", "0", "0").forEach { tap(it) }; wait("This leaves you Rs. 3,300 ahead"); tap("Save")
         wait("Rs. 3,300 ahead this month")
         val bread = rows().single { it.title == "Bread" }; assertEquals(80_000L, bread.amountMinor); assertEquals("from the corner", bread.notes); assertEquals("Groceries", bread.categoryName)
         reveal("Bread"); row("Bread"); tap("Reverse"); wait("Reverse this transaction?"); ui.onAllNodes(hasText("Reverse") and hasClickAction() and hasAnyAncestor(isDialog())).onLast().press(); gone("Bread"); assertEquals(1, rows().count { it.type.name == "EXPENSE" })

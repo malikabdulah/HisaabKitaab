@@ -29,6 +29,7 @@ import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.core.money.formatPkr
 import com.example.hisaabkitaab.core.time.Period
 import com.example.hisaabkitaab.core.ui.LocalAccents
+import com.example.hisaabkitaab.core.ui.WeightShape
 import com.example.hisaabkitaab.data.repository.AddType
 import com.example.hisaabkitaab.data.local.*
 import com.example.hisaabkitaab.domain.ledger.AccountKind
@@ -123,15 +124,14 @@ fun EntryRow(r: ActivityRow, onOpen: (ActivityRow) -> Unit, showDate: Boolean = 
     val moneyIn = r.type == EntryType.INCOME || r.type == EntryType.REFUND
     val accents = LocalAccents.current
     // The icon says what kind of entry it is; the colour only makes the same kinds easier to spot.
-    val moved = r.type in setOf(EntryType.TRANSFER, EntryType.CARD_PAYMENT, EntryType.OPENING, EntryType.ADJUSTMENT)
     FlatRow({ onOpen(r) }, { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supporting = { Text(listOfNotNull(if (showDate) dayLabel(r.epochDay) else null, type.takeIf { it != title }, r.people, r.accountNames.takeIf { it != withinAccount }).joinToString(" · ")) },
-        leading = { Box(Modifier.size(40.dp).background(if (moneyIn) accents.moneyIn else if (moved) accents.moneyMoved else accents.moneyOut, RoundedCornerShape(14.dp)), Alignment.Center) { Icon(when (r.type) {
+        leading = { Box(Modifier.size(44.dp, 40.dp).background(if (moneyIn) accents.incomeTint else accents.tile, WeightShape), Alignment.Center) { Icon(when (r.type) {
             EntryType.EXPENSE -> Icons.AutoMirrored.Outlined.ReceiptLong; EntryType.INCOME -> Icons.Outlined.Payments
             EntryType.TRANSFER, EntryType.CARD_PAYMENT -> Icons.Outlined.SwapHoriz
-            EntryType.REFUND -> Icons.Outlined.Replay; EntryType.OPENING, EntryType.ADJUSTMENT -> Icons.Outlined.Tune; else -> Icons.Outlined.Group }, null, Modifier.size(20.dp), accents.onMoney) } },
+            EntryType.REFUND -> Icons.Outlined.Replay; EntryType.OPENING, EntryType.ADJUSTMENT -> Icons.Outlined.Tune; else -> Icons.Outlined.Group }, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurface) } },
         trailing = { Text(sign + money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular), textAlign = TextAlign.End,
-            color = if (moneyIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) })
+            color = if (moneyIn) accents.income else MaterialTheme.colorScheme.onSurface) })
 }
 
 @Composable

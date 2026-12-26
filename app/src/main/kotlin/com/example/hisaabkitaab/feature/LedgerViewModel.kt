@@ -81,6 +81,10 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     /** What stands on the scale: every entry that counts towards the month on screen, with the month it belongs to. */
     val weights: StateFlow<Pair<Period, List<EntryWeight>>?> = period.flatMapLatest { p -> dao.weights(p.start.toEpochDay(), p.endExclusive.toEpochDay()).map { p to it } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** The month before the one on screen, for comparison. Null when nothing was recorded in it. */
+    val before: StateFlow<Pair<Period, PeriodTotals>?> = combine(period, months, prefs.startDay) { p, all, first -> Period.monthly(p.start.minusDays(1), first).takeIf { b -> all.any { it.start == b.start } } }
+        .flatMapLatest { b -> if (b == null) flowOf(null) else dao.periodTotals(b.start.toEpochDay(), b.endExclusive.toEpochDay()).map { b to it } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** The entries that can add to one side of [p]. Transfers are included because their fees are spending. */
     fun sideActivity(p: Period) = dao.activity("", 2_000, from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1)
 

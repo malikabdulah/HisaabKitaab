@@ -17,49 +17,54 @@ import androidx.compose.ui.unit.sp
 import com.example.hisaabkitaab.R
 
 private val Light = lightColorScheme(
-    primary = Color(0xFF17684E), onPrimary = Color.White, primaryContainer = Color(0xFFD5EBE0), onPrimaryContainer = Color(0xFF073526),
-    secondary = Color(0xFF85540E), onSecondary = Color.White, secondaryContainer = Color(0xFFDCE8E1), onSecondaryContainer = Color(0xFF16221C),
-    background = Color(0xFFEDF2EF), onBackground = Color(0xFF16221C), surface = Color(0xFFEDF2EF), onSurface = Color(0xFF16221C),
-    surfaceVariant = Color(0xFFE2EAE5), onSurfaceVariant = Color(0xFF51605A), surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFE6EDE9), surfaceContainerHigh = Color(0xFFE6EDE9), surfaceContainerHighest = Color(0xFFDFE8E3),
-    error = Color(0xFFA33B39), onError = Color.White, outline = Color(0xFF6F8279), outlineVariant = Color(0xFFCAD6CF),
-    inverseSurface = Color(0xFF16221C), inverseOnSurface = Color.White, inversePrimary = Color(0xFF8FE0BE),
-    tertiary = Color(0xFF85540E), onTertiary = Color.White, tertiaryContainer = Color(0xFFF3E4CC), onTertiaryContainer = Color(0xFF2E1B02),
+    primary = Color(0xFF682945), onPrimary = Color.White, primaryContainer = Color(0xFFF2D5DF), onPrimaryContainer = Color(0xFF3A1024),
+    secondary = Color(0xFF04585C), onSecondary = Color.White, secondaryContainer = Color(0xFFF2D5DF), onSecondaryContainer = Color(0xFF291719),
+    background = Color(0xFFF8F2F2), onBackground = Color(0xFF291719), surface = Color(0xFFF8F2F2), onSurface = Color(0xFF291719),
+    surfaceVariant = Color(0xFFF2E8E9), onSurfaceVariant = Color(0xFF685657), surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFF2E8E9), surfaceContainerHigh = Color(0xFFF2E8E9), surfaceContainerHighest = Color(0xFFE9E0E1),
+    error = Color(0xFFAE2518), onError = Color.White, outline = Color(0xFF85696C), outlineVariant = Color(0xFFDCCFD0),
+    inverseSurface = Color(0xFF291719), inverseOnSurface = Color.White, inversePrimary = Color(0xFFF7CDD1),
+    tertiary = Color(0xFFB22F5E), onTertiary = Color.White, tertiaryContainer = Color(0xFFFDDDE2), onTertiaryContainer = Color(0xFF4A0C24),
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFF7FD6B2), onPrimary = Color(0xFF08241A), primaryContainer = Color(0xFF1D4A39), onPrimaryContainer = Color(0xFFD5EBE0),
-    secondary = Color(0xFFE6B160), onSecondary = Color(0xFF2E1B02), secondaryContainer = Color(0xFF263A30), onSecondaryContainer = Color(0xFFEDF4F0),
-    background = Color(0xFF0E1713), onBackground = Color(0xFFEDF4F0), surface = Color(0xFF0E1713), onSurface = Color(0xFFEDF4F0),
-    surfaceVariant = Color(0xFF22332A), onSurfaceVariant = Color(0xFFA5B6AD), surfaceContainerLowest = Color(0xFF1A2922),
-    surfaceContainerLow = Color(0xFF1A2922), surfaceContainer = Color(0xFF22332A), surfaceContainerHigh = Color(0xFF22332A), surfaceContainerHighest = Color(0xFF22332A),
-    error = Color(0xFFFFB1AA), onError = Color(0xFF5F1415), outline = Color(0xFF7F958A), outlineVariant = Color(0xFF33473C),
-    inverseSurface = Color(0xFF263A30), inverseOnSurface = Color.White, inversePrimary = Color(0xFF8FE0BE),
-    tertiary = Color(0xFFE6B160), onTertiary = Color(0xFF2E1B02), tertiaryContainer = Color(0xFF4A3612), onTertiaryContainer = Color(0xFFF6E3CB),
+    primary = Color(0xFFF2C1D3), onPrimary = Color(0xFF2A111C), primaryContainer = Color(0xFF5B3444), onPrimaryContainer = Color(0xFFFBE4EC),
+    secondary = Color(0xFF7CCED2), onSecondary = Color(0xFF06292B), secondaryContainer = Color(0xFF5B3444), onSecondaryContainer = Color(0xFFF7EDEE),
+    background = Color(0xFF130C0D), onBackground = Color(0xFFF7EDEE), surface = Color(0xFF130C0D), onSurface = Color(0xFFF7EDEE),
+    surfaceVariant = Color(0xFF382B2C), onSurfaceVariant = Color(0xFFC2AFB0), surfaceContainerLowest = Color(0xFF23191A),
+    surfaceContainerLow = Color(0xFF23191A), surfaceContainer = Color(0xFF2D2122), surfaceContainerHigh = Color(0xFF2D2122), surfaceContainerHighest = Color(0xFF382B2C),
+    error = Color(0xFFFDA293), onError = Color(0xFF44100A), outline = Color(0xFF9A8183), outlineVariant = Color(0xFF3A2C2E),
+    inverseSurface = Color(0xFF402D2F), inverseOnSurface = Color.White, inversePrimary = Color(0xFFF7CDD1),
+    tertiary = Color(0xFFF487A2), onTertiary = Color(0xFF3B0A1B), tertiaryContainer = Color(0xFF4F2731), onTertiaryContainer = Color(0xFFFFE3E9),
 )
 
-/** Colours with one job each: the scale, the counter it stands on, and the bar that grows. Text pairs are at least 4.5:1. */
+/**
+ * Colours with one job each. One main colour (rose), neutrals that lean towards it, and one colour per side of the
+ * scale. The scale, the bar and the icon tiles stay neutral so those two are what the eye finds. Text pairs are at least 4.5:1.
+ */
 @Immutable
 data class AccentColors(
-    /** Behind the scale, and the paper under it. */
-    val air: Color, val counter: Color, val tint: Color,
-    val iron: Color, val thread: Color, val income: Color, val incomeAlt: Color, val spending: Color, val spendingAlt: Color,
+    /** Behind the scale, and quieter text on it. */
+    val air: Color, val airSoft: Color,
+    val iron: Color, val thread: Color,
+    val income: Color, val incomeAlt: Color, val onIncome: Color, val incomeTint: Color,
+    val spending: Color, val spendingAlt: Color, val onSpending: Color, val spendingTint: Color,
+    val rule: Color, val tile: Color,
     val bar: Color, val barButton: Color, val barSoft: Color,
-    val moneyIn: Color, val moneyMoved: Color, val moneyOut: Color, val onMoney: Color,
 )
 /** On the bar in both themes. */
-object OnBar { val ink = Color(0xFF16221C); val go = Color(0xFF7FD6B2); val onGo = Color(0xFF08241A); val warn = Color(0xFFFFC2BC); val link = Color(0xFF8FE0BE) }
+object OnBar { val ink = Color(0xFF291719); val go = Color(0xFFF9EDED); val soft = Color(0xFFDCCBCD); val warn = Color(0xFFFFC2B8); val link = Color(0xFFF7CDD1) }
 
 private val LightAccents = AccentColors(
-    air = Color(0xFFDCE8E1), counter = Color.White, tint = Color(0xFFEDF2EF),
-    iron = Color(0xFF16221C), thread = Color(0xFF6F8279), income = Color(0xFF17684E), incomeAlt = Color(0xFF2A7F63), spending = Color(0xFF9A6614), spendingAlt = Color(0xFFA87420),
-    bar = Color(0xFF16221C), barButton = Color(0xFF3B4A42), barSoft = Color(0xFFB9C8C0),
-    moneyIn = Color(0xFFCFE6DA), moneyMoved = Color(0xFFDDE5E0), moneyOut = Color(0xFFF3E4CC), onMoney = Color(0xFF16221C),
+    air = Color(0xFFF7CDD1), airSoft = Color(0xFF5B4345), iron = Color(0xFF291719), thread = Color(0xFF85696C),
+    income = Color(0xFF04585C), incomeAlt = Color(0xFF196D71), onIncome = Color.White, incomeTint = Color(0xFFD3EEEF),
+    spending = Color(0xFFB22F5E), spendingAlt = Color(0xFFC9496E), onSpending = Color.White, spendingTint = Color(0xFFFDDDE2),
+    rule = Color(0xFFE9E0E1), tile = Color(0xFFF2E8E9), bar = Color(0xFF291719), barButton = Color(0xFF473133), barSoft = Color(0xFFC9B9BA),
 )
 private val DarkAccents = AccentColors(
-    air = Color(0xFF16241D), counter = Color(0xFF0E1713), tint = Color(0xFF1A2922),
-    iron = Color(0xFFDCE7E1), thread = Color(0xFF7F958A), income = Color(0xFF4FB58F), incomeAlt = Color(0xFF6CC9A6), spending = Color(0xFFD79A3C), spendingAlt = Color(0xFFE6B160),
-    bar = Color(0xFF263A30), barButton = Color(0xFF3A5346), barSoft = Color(0xFFB9C8C0),
-    moneyIn = Color(0xFF1D4A39), moneyMoved = Color(0xFF263A30), moneyOut = Color(0xFF4A3612), onMoney = Color(0xFFEDF4F0),
+    air = Color(0xFF371C21), airSoft = Color(0xFFD2BCBE), iron = Color(0xFFEDD8DA), thread = Color(0xFF866D6F),
+    income = Color(0xFF7CCED2), incomeAlt = Color(0xFF9EDEE2), onIncome = Color(0xFF06292B), incomeTint = Color(0xFF193C3D),
+    spending = Color(0xFFF487A2), spendingAlt = Color(0xFFFBA4B6), onSpending = Color(0xFF3B0A1B), spendingTint = Color(0xFF4F2731),
+    rule = Color(0xFF3A2C2E), tile = Color(0xFF382B2C), bar = Color(0xFF402D2F), barButton = Color(0xFF5A4346), barSoft = Color(0xFFD6C6C7),
 )
 val LocalAccents = staticCompositionLocalOf { LightAccents }
 
