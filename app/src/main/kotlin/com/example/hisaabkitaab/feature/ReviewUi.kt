@@ -1,5 +1,10 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
+import com.example.hisaabkitaab.core.ui.*
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -52,12 +57,12 @@ private fun reasonText(r: ReviewReason) = when (r) {
 @Composable
 fun ReviewScreen(drafts: List<CaptureDraftEntity>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, onSettle: (CaptureDraftEntity, PersonBalance) -> Unit, due: List<DueItem>, onDue: (CaptureDraftEntity, DueItem) -> Unit, onReview: (CaptureDraftEntity) -> Unit, onIgnore: (CaptureDraftEntity) -> Unit, onPaste: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (drafts.isEmpty()) item { Empty(stringResource(R.string.review_empty)) }
+        item { val c = LocalIsland.current; PageIsland(if (drafts.isEmpty()) c.land else c.coral) { BigFigure(if (drafts.isEmpty()) stringResource(R.string.all_clear) else pluralStringResource(R.plurals.to_review, drafts.size, drafts.size)); Text(stringResource(if (drafts.isEmpty()) R.string.review_empty else R.string.review_lead), style = MaterialTheme.typography.bodyLarge) } }
         items(drafts, key = { it.id }) { d ->
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), shape = MaterialTheme.shapes.large) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(18.dp), Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(when (d.direction) { Direction.DEBIT -> R.string.debit_detected; Direction.CREDIT -> R.string.credit_detected; null -> R.string.movement_detected }), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(d.amountMinor?.let { money(it) } ?: stringResource(R.string.amount_unknown), style = MaterialTheme.typography.titleLarge.merge(Tabular))
+                    Text(d.amountMinor?.let { money(it) } ?: stringResource(R.string.amount_unknown), style = MaterialTheme.typography.headlineMedium.merge(Tabular), fontWeight = FontWeight.Bold)
                     Text(listOfNotNull(d.merchant, d.accountHint?.let { "••$it" }, Instant.ofEpochMilli(d.receivedAt).atZone(ZoneId.systemDefault())
                         .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
                     d.feeMinor?.let { Text(stringResource(R.string.fee_noted, money(it)), style = MaterialTheme.typography.bodyMedium) }
@@ -75,14 +80,14 @@ fun ReviewScreen(drafts: List<CaptureDraftEntity>, rules: List<RuleEntity>, cate
                     due.filter { x -> x.item.amountMinor == d.amountMinor && Math.abs(x.dueDay - d.epochDay) <= 10 && d.direction == (if (x.item.income) Direction.CREDIT else Direction.DEBIT) }.take(2).forEach { x ->
                         FilledTonalButton({ onDue(d, x) }) { Text(stringResource(R.string.maybe_due, x.item.title)) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button({ onReview(d) }) { Text(stringResource(R.string.review)) }
-                        TextButton({ onIgnore(d) }) { Text(stringResource(R.string.ignore)) }
+                    Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
+                        MainButton(stringResource(R.string.review), Modifier.weight(1f)) { onReview(d) }
+                        Box(Modifier.weight(1f)) { ActionGrid(listOf(Act(stringResource(R.string.ignore)) { onIgnore(d) })) }
                     }
                 }
             }
         }
-        item { OutlinedButton(onPaste, Modifier.fillMaxWidth()) { Text(stringResource(R.string.paste_alert)) } }
+        item { val c = LocalIsland.current; StoneRow({ Stone(c.yellow, Icons.Outlined.ContentPaste, 46.dp, c.ink) }, stringResource(R.string.paste_alert), null, onPaste) }
     }
 }
 

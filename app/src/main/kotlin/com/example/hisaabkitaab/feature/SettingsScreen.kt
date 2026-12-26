@@ -46,9 +46,11 @@ import java.time.ZoneId
 
 @Composable
 fun LockScreen(unlock: () -> Unit) = Surface(Modifier.fillMaxSize()) {
-    Column(Modifier.safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.locked_title), style = MaterialTheme.typography.titleLarge)
-        Button(unlock) { Text(stringResource(R.string.unlock)) }
+    val c = LocalIsland.current
+    Column(Modifier.safeDrawingPadding().padding(horizontal = PageSide), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        Stone(c.land, Icons.Outlined.Lock, 112.dp, c.ink)
+        Text(stringResource(R.string.locked_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        MainButton(stringResource(R.string.unlock), onClick = unlock)
         LaunchedEffect(Unit) { unlock() }
     }
 }

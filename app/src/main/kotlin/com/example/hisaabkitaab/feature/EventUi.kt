@@ -98,13 +98,13 @@ private fun EventPicker(vm: LedgerViewModel, e: EventTotal, back: () -> Unit) {
             items(rows.orEmpty(), key = { it.id }) { r ->
                 val current = links[r.logicalEventId]
                 val on = current == e.id
-                Row(Modifier.fillMaxWidth().clickableRow { vm.setEvent(r.logicalEventId, if (on) null else e.id) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(on, null); Spacer(Modifier.width(12.dp))
+                Row(Modifier.fillMaxWidth().clickableRow { vm.setEvent(r.logicalEventId, if (on) null else e.id) }.heightIn(min = 62.dp).padding(horizontal = PageSide, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(on, null); Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(r.title.ifBlank { r.categoryName.orEmpty() })
+                        Text(r.title.ifBlank { r.categoryName.orEmpty() }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                         Text(listOfNotNull(shortDate(r.epochDay), r.categoryName, events.find { it.id == current && !on }?.name).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular))
+                    Figure(r.amountMinor)
                 }
             }
         }

@@ -209,7 +209,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
             TextButton({ reversing = true }, enabled = detail != null) { Text(stringResource(R.string.reverse)) }
         }, title = { Text(r.title.ifBlank { typeLabel(r.type) }) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
-                Text(signOf(r) + money(r.amountMinor), style = MaterialTheme.typography.headlineSmall.merge(Tabular))
+                Text(signOf(r) + money(r.amountMinor), style = MaterialTheme.typography.displaySmall.merge(Tabular), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 Text(listOfNotNull(typeLabel(r.type), r.categoryName, r.people, r.accountNames).joinToString(" · "))
                 Text(shortDate(r.epochDay))
                 detail?.first?.let { e ->
@@ -220,7 +220,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 refund?.let { t ->
                     if (r.type == com.example.hisaabkitaab.domain.ledger.EntryType.SHARED_EXPENSE) Text(stringResource(R.string.your_share, money(t.spentMinor)))
                     if (t.refundedMinor > 0) Text(stringResource(R.string.refunded_so_far, money(t.refundedMinor)))
-                    if (t.remaining > 0) OutlinedButton({ selected = null; openMore(MoreStart(MoreKind.REFUND, refund = t)) }) { Text(stringResource(R.string.add_refund)) }
+                    if (t.remaining > 0) ActionGrid(listOf(Act(stringResource(R.string.add_refund)) { selected = null; openMore(MoreStart(MoreKind.REFUND, refund = t)) }), Modifier.padding(top = 6.dp))
                 }
                 if (r.type in EVENT_TYPES) EventPick(events, eventLinks[r.logicalEventId]) { vm.setEvent(r.logicalEventId, it) }
                 if (r.notes.isNotBlank()) Text(r.notes)
@@ -254,12 +254,16 @@ private fun BarLabel(text: Int) = CompactText { Text(stringResource(text), maxLi
 private fun Onboarding(vm: LedgerViewModel, done: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(0) }
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(16.dp)) {
-            Spacer(Modifier.height(32.dp))
+        val c = com.example.hisaabkitaab.core.ui.LocalIsland.current
+        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = PageSide, vertical = 24.dp), Arrangement.spacedBy(16.dp)) {
             if (step == 0) {
-                Text(stringResource(R.string.welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge)
-                Button({ step = 1 }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.get_started)) }
+                Spacer(Modifier.height(24.dp))
+                PageIsland(c.land) {
+                    Text(stringResource(R.string.welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    com.example.hisaabkitaab.core.ui.MonthPath(.6f, c, Modifier.padding(vertical = 12.dp))
+                    Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge)
+                }
+                MainButton(stringResource(R.string.get_started)) { step = 1 }
             } else {
                 Text(stringResource(R.string.first_account), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 Text(stringResource(R.string.first_account_body))

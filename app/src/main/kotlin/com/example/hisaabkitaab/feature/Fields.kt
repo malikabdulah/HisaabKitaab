@@ -86,3 +86,16 @@ fun <T> IslandTabs(options: List<T>, selected: T, name: @Composable (T) -> Strin
 fun SoftChip(text: String, onClick: () -> Unit) = Box(Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLowest).clickableRow(onClick).heightIn(min = 48.dp).padding(horizontal = 18.dp), Alignment.Center) {
     Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
 }
+
+/** The app's filter pill, used wherever Material's chip was. Named the same for the reason given at [OutlinedTextField]. */
+@Composable
+internal fun FilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, leadingIcon: @Composable (() -> Unit)? = null) { val c = MaterialTheme.colorScheme
+    Row(modifier.clip(CircleShape).background(if (selected) c.secondaryContainer else c.surfaceContainerLowest).selectable(selected, role = Role.Checkbox, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        CompositionLocalProvider(LocalContentColor provides if (selected) c.onSecondaryContainer else c.onSurface) { leadingIcon?.invoke(); ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), label) }
+    }
+}
+
+/** A quieter action than the main button. */
+@Composable
+internal fun FilledTonalButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Button(onClick, modifier.heightIn(min = 48.dp),
+    colors = ButtonDefaults.buttonColors(LocalIsland.current.yellow, LocalIsland.current.ink), content = content)

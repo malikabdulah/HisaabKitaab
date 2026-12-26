@@ -1,5 +1,6 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.Icons
@@ -169,30 +170,31 @@ fun PlanScreen(vm: LedgerViewModel, p: PlanView, onRegular: () -> Unit, back: ()
     @Composable fun line(label: Int, v: Long, minus: Boolean = true) = LabelledAmount(stringResource(label), (if (minus) "− " else "") + money(v))
     SubScreen(stringResource(R.string.available_to_spend), back) { inner ->
         Column(Modifier.padding(inner).verticalScroll(rememberScrollState()).padding(horizontal = PageSide, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
-            line(R.string.recorded_balance, p.inputs.liquid, false)
-            line(R.string.plan_funds, p.inputs.personalFunds); line(R.string.plan_held, p.inputs.heldForOthers); line(R.string.plan_cards, p.inputs.cardOwed)
-            if (p.setting.includeOwed) line(R.string.plan_owed, p.inputs.owedToPeople)
-            if (p.inputs.bills > 0) line(R.string.plan_bills, p.inputs.bills)
-            if (p.inputs.extraReserve > 0) line(R.string.plan_extra, p.inputs.extraReserve)
-            HorizontalDivider()
-            Row { Text(stringResource(R.string.available_to_spend), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(money(p.plan.available), style = MaterialTheme.typography.titleMedium.merge(Tabular)) }
-            if (p.plan.shortfall > 0) Text(stringResource(R.string.shortfall, money(p.plan.shortfall)), color = MaterialTheme.colorScheme.error)
-            if (p.plan.limitedByBudget) Text(stringResource(R.string.limited_by_budget, money(maxOf(0, p.inputs.budgetRemaining ?: 0))))
-            Row { Text(stringResource(R.string.per_day), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(money(p.plan.daily), style = MaterialTheme.typography.titleMedium.merge(Tabular)) }
-            Text(pluralStringResource(R.plurals.days_left, p.plan.days, p.plan.days, shortDate(p.lastDay)))
-            if (p.dateExpired) Text(stringResource(R.string.date_expired), color = MaterialTheme.colorScheme.error)
-            Text(stringResource(R.string.plan_note), style = MaterialTheme.typography.bodySmall)
-            HorizontalDivider()
-            SectionTitle(stringResource(R.string.plan_choices))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DateButton(stringResource(R.string.make_it_last, shortDate(p.lastDay)), p.lastDay, max = DayLimits.planMax(), min = LocalDate.now().toEpochDay()) { vm.savePlan(p.setting.copy(lastDay = it)) }
-                if (p.setting.lastDay != null) TextButton({ vm.savePlan(p.setting.copy(lastDay = null)) }) { Text(stringResource(R.string.use_month_end)) }
+            PageIsland(LocalIsland.current.land) {
+                Text(stringResource(R.string.per_day), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium); BigFigure(money(p.plan.daily))
+                Text(pluralStringResource(R.plurals.days_left, p.plan.days, p.plan.days, shortDate(p.lastDay)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                if (p.plan.limitedByBudget) Text(stringResource(R.string.limited_by_budget, money(maxOf(0, p.inputs.budgetRemaining ?: 0))), style = MaterialTheme.typography.bodyMedium)
             }
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), shape = MaterialTheme.shapes.large) { Column(Modifier.padding(18.dp), Arrangement.spacedBy(12.dp)) {
+                line(R.string.recorded_balance, p.inputs.liquid, false)
+                line(R.string.plan_funds, p.inputs.personalFunds); line(R.string.plan_held, p.inputs.heldForOthers); line(R.string.plan_cards, p.inputs.cardOwed)
+                if (p.setting.includeOwed) line(R.string.plan_owed, p.inputs.owedToPeople)
+                if (p.inputs.bills > 0) line(R.string.plan_bills, p.inputs.bills)
+                if (p.inputs.extraReserve > 0) line(R.string.plan_extra, p.inputs.extraReserve)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LabelledAmount(stringResource(R.string.available_to_spend), money(p.plan.available), MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            } }
+            if (p.plan.shortfall > 0) Text(stringResource(R.string.shortfall, money(p.plan.shortfall)), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+            if (p.dateExpired) Text(stringResource(R.string.date_expired), color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.plan_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SectionTitle(stringResource(R.string.plan_choices))
+            DateButton(stringResource(R.string.make_it_last, shortDate(p.lastDay)), p.lastDay, max = DayLimits.planMax(), min = LocalDate.now().toEpochDay()) { vm.savePlan(p.setting.copy(lastDay = it)) }
+            if (p.setting.lastDay != null) ActionGrid(listOf(Act(stringResource(R.string.use_month_end)) { vm.savePlan(p.setting.copy(lastDay = null)) }))
             Row(Modifier.fillMaxWidth().clickableRow { vm.savePlan(p.setting.copy(includeOwed = !p.setting.includeOwed)) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(p.setting.includeOwed, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.include_owed, money(p.payables))) }
-            TextButton(onRegular) { Text(stringResource(R.string.regular)) }
             AmountField(extra, R.string.extra_reserve, parsed == null) { extra = it }
-            Button({ parsed?.let { vm.savePlan(p.setting.copy(extraReserveMinor = it)) } }, enabled = parsed != null && parsed != p.setting.extraReserveMinor) { Text(stringResource(R.string.save)) }
+            MainButton(stringResource(R.string.save), enabled = parsed != null && parsed != p.setting.extraReserveMinor) { parsed?.let { vm.savePlan(p.setting.copy(extraReserveMinor = it)) } }
+            StoneRow({ Stone(LocalIsland.current.yellow, Icons.Outlined.EventRepeat, 46.dp, LocalIsland.current.ink) }, stringResource(R.string.regular), null, onRegular)
         }
     }
 }

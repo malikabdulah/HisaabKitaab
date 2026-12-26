@@ -1,5 +1,10 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
+import com.example.hisaabkitaab.core.ui.*
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,11 +39,11 @@ private const val AHEAD = 45L
 
 @Composable
 fun DueRow(d: DueItem, onClick: () -> Unit) {
-    val days = (d.dueDay - LocalDate.now().toEpochDay()).toInt()
-    FlatRow(onClick, { Text(d.item.title) },
-        supporting = { Text(when { days < 0 -> stringResource(R.string.overdue_since, shortDate(d.dueDay)); days == 0 -> stringResource(R.string.due_today); else -> stringResource(R.string.due_on, shortDate(d.dueDay)) },
-            color = if (days < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
-        trailing = { Text(stringResource(if (d.item.income) R.string.expected_in else R.string.about, money(d.item.amountMinor)), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) })
+    val days = (d.dueDay - LocalDate.now().toEpochDay()).toInt(); val c = LocalIsland.current
+    val on = java.time.LocalDate.ofEpochDay(d.dueDay).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM"))
+    // Late bills are coral and say so in words.
+    StoneRow({ Stone(if (days < 0) c.coral else if (d.item.income) c.land else c.white, Icons.Outlined.EventRepeat, 46.dp, c.ink) }, d.item.title,
+        when { days < 0 -> stringResource(R.string.overdue_since, on); days == 0 -> stringResource(R.string.due_today); else -> stringResource(R.string.due_on, on) }, onClick) { Figure(d.item.amountMinor, if (d.item.income) "+" else "") }
 }
 
 @Composable
@@ -52,22 +57,25 @@ fun RecurringScreen(vm: LedgerViewModel, accounts: List<AccountBalance>, categor
     val items = all.filter { it.status != RecurringStatus.IGNORED }
     SubScreen(stringResource(R.string.regular), back, snack) { inner ->
         LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text(stringResource(R.string.regular_help)) }
-            item { Button({ editing = null to null }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_regular)) } }
+            item { PageIsland(LocalIsland.current.yellow) {
+                BigFigure(pluralStringResource(R.plurals.regular_count, items.size, items.size))
+                Text(stringResource(R.string.regular_help), style = MaterialTheme.typography.bodyMedium)
+            } }
+            item { MainButton(stringResource(R.string.add_regular)) { editing = null to null } }
             if (shown.isNotEmpty()) item { SectionTitle(stringResource(R.string.coming_up)) }
             items(shown, key = { "${it.item.id}${it.dueDay}" }) { d -> DueRow(d) { acting = d } }
             if (suggestions.isNotEmpty()) item { SectionTitle(stringResource(R.string.looks_regular)) }
             items(suggestions, key = { "s" + it.latest.title + it.latest.income }) { s ->
-                Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-                    Text(s.latest.title, style = MaterialTheme.typography.titleMedium)
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), shape = MaterialTheme.shapes.large) { Column(Modifier.padding(18.dp), Arrangement.spacedBy(8.dp)) {
+                    Text(s.latest.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.pattern_why, s.times, cadenceText(s.cadence, 1), money(s.latest.amountMinor)))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilledTonalButton({ editing = null to s }) { Text(stringResource(R.string.add)) }; TextButton({ vm.dismissSuggestion(s) }) { Text(stringResource(R.string.not_regular)) } }
                 } }
             }
             if (items.isNotEmpty()) item { SectionTitle(stringResource(R.string.all_regular)) }
             items(items, key = { it.id }) { r ->
-                FlatRow({ editing = r to null }, { Text(r.title) },
-                    supporting = { Text(if (r.status == RecurringStatus.PAUSED) stringResource(R.string.paused) else cadenceText(r.cadence, r.every)) }, trailing = { Text(money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) })
+                val c = LocalIsland.current
+                StoneRow({ Stone(if (r.income) c.land else c.yellow, if (r.income) Icons.Outlined.Payments else Icons.AutoMirrored.Outlined.ReceiptLong, 46.dp, c.ink) }, r.title, if (r.status == RecurringStatus.PAUSED) stringResource(R.string.paused) else cadenceText(r.cadence, r.every), { editing = r to null }) { Figure(r.amountMinor, if (r.income) "+" else "") }
             }
         }
     }
@@ -83,13 +91,13 @@ fun DueDialog(vm: LedgerViewModel, d: DueItem, close: () -> Unit, onPay: () -> U
     AlertDialog(close, { TextButton(close) { Text(stringResource(R.string.close)) } }, title = { Text(d.item.title) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.due_on, shortDate(d.dueDay))); Text(stringResource(R.string.about, money(d.item.amountMinor)))
-            Button(onPay, Modifier.fillMaxWidth()) { Text(stringResource(if (d.item.income) R.string.record_received else R.string.record_paid)) }
+            MainButton(stringResource(if (d.item.income) R.string.record_received else R.string.record_paid), onClick = onPay)
             if (matches.isNotEmpty()) {
                 Text(stringResource(R.string.already_recorded), style = MaterialTheme.typography.titleSmall)
-                matches.forEach { m -> OutlinedButton({ vm.matchDue(d, m.id) { if (it) close() else failed = true } }, Modifier.fillMaxWidth()) { Text("${m.title.ifBlank { m.categoryName.orEmpty() }} · ${money(m.amountMinor)} · ${shortDate(m.epochDay)}") } }
+                matches.forEach { m -> SoftChip("${m.title.ifBlank { m.categoryName.orEmpty() }}, ${money(m.amountMinor)}, ${shortDate(m.epochDay)}") { vm.matchDue(d, m.id) { if (it) close() else failed = true } } }
             }
-            TextButton({ vm.skipDue(d, false); close() }) { Text(stringResource(R.string.skip_once)) }
-            if (overdueEarlier) TextButton({ vm.skipDue(d, true); close() }) { Text(stringResource(R.string.skip_earlier)) }
+            Act(stringResource(R.string.skip_once)) { vm.skipDue(d, false); close() }.let { ActionGrid(listOf(it)) }
+            if (overdueEarlier) ActionGrid(listOf(Act(stringResource(R.string.skip_earlier)) { vm.skipDue(d, true); close() }))
             if (failed) Text(stringResource(R.string.err_save), color = MaterialTheme.colorScheme.error)
         }
     })

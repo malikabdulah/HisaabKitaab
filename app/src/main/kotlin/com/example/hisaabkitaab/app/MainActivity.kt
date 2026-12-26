@@ -91,7 +91,7 @@ class MainActivity : FragmentActivity() {
                         Column(Modifier.safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(16.dp)) {
                             Text(stringResource(R.string.open_failed_title), style = MaterialTheme.typography.headlineSmall)
                             Text(stringResource(if (r is OpenResult.KeyUnavailable) R.string.key_unavailable else R.string.open_failed_body))
-                            Button({ attempt++ }) { Text(stringResource(R.string.try_again)) }
+                            com.example.hisaabkitaab.feature.MainButton(stringResource(R.string.try_again)) { attempt++ }
                         }
                     }
                 }

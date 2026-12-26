@@ -1,5 +1,6 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="30" android:translateY="30" android:scaleX="2" android:scaleY="2">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M5,3h14v18l-3,-2l-2,2l-2,-2l-2,2l-2,-2l-3,2zM8,7v2h8V7zM8,11v2h8v-2z" android:fillType="evenOdd" />
-    </group>
+    <!-- The island and the month path across it. Inside the 66 dp safe zone. -->
+    <path android:fillColor="#8FE06A" android:pathData="M54,24.5c13,-2.6 25.5,6.4 26.8,20.4s1.3,28 -14,31.9S32.400,76.800 28.600,61.500 26,39.900 34.900,31 46.400,25.800 54,24.500z" />
+    <path android:strokeColor="#12302B" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M34,56q5,-7 10,0t10,0t10,0t10,0" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#12302B" android:strokeWidth="4.5" android:pathData="M64,56m-6.500,0a6.500,6.500 0,1 1,13 0a6.500,6.500 0,1 1,-13 0" />
 </vector>

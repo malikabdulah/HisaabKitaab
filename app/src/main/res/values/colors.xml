@@ -1,4 +1,4 @@
 <resources>
-    <color name="brand">#17684E</color>
-    <color name="window_bg">#D8F1F8</color><color name="widget_bg">#FFFFFF</color><color name="widget_text">#18241E</color><color name="widget_muted">#56635B</color><color name="widget_button">#D5EBE0</color><color name="widget_button_text">#073526</color>
+    <color name="brand">#D8F1F8</color>
+    <color name="window_bg">#D8F1F8</color><color name="widget_bg">#D8F1F8</color><color name="widget_island">#8FE06A</color><color name="widget_text">#12302B</color><color name="widget_expense">#FFE14A</color><color name="widget_income">#FFFFFF</color><color name="widget_transfer">#E3C2FF</color>
 </resources>

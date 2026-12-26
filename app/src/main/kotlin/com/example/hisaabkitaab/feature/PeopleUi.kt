@@ -132,7 +132,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                         TextButton({ addName(fresh) }, enabled = fresh.isNotBlank()) { Text(stringResource(R.string.add_person)) }
                     }
                     ask(stringResource(R.string.err_split_people), tried && names.isEmpty())
-                    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.bleed().horizontalScroll(rememberScrollState()).padding(horizontal = PageSide), Arrangement.spacedBy(8.dp)) {
                         SplitMode.entries.forEach { m -> FilterChip(mode == m, { mode = m }, { Text(stringResource(when (m) { SplitMode.EQUAL -> R.string.split_equal; SplitMode.AMOUNTS -> R.string.split_amounts; SplitMode.PERCENT -> R.string.split_percent })) }) }
                     }
                     if (mode == SplitMode.EQUAL) Row(Modifier.fillMaxWidth().clickableRow { includeMe = !includeMe }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {

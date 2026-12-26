@@ -529,4 +529,9 @@
     <string name="dark_sunset">Sunset</string>
     <string name="dark_black">True black</string>
     <string name="you_have">You have</string>
+    <plurals name="regular_count"><item quantity="one">%1$d regular item</item><item quantity="other">%1$d regular items</item></plurals>
+    <plurals name="rules_count"><item quantity="one">%1$d rule</item><item quantity="other">%1$d rules</item></plurals>
+    <string name="all_clear">All clear</string>
+    <string name="review_lead">Nothing is recorded until you approve it.</string>
+    <plurals name="to_review"><item quantity="one">%1$d to review</item><item quantity="other">%1$d to review</item></plurals>
 </resources>

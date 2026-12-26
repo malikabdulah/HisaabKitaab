@@ -171,16 +171,17 @@ fun CategoriesScreen(vm: LedgerViewModel, back: () -> Unit) {
     val list = all.filter { it.direction == direction }
     val ordered = list.filter { it.parentId == null }.flatMap { p -> listOf(p) + list.filter { it.parentId == p.id } }
     SubScreen(stringResource(R.string.categories), back) { inner ->
-        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(start = PageSide, end = PageSide, bottom = 24.dp)) {
+            item { Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
                 CategoryDirection.entries.forEach { d -> FilterChip(direction == d, { direction = d }, { Text(stringResource(if (d == CategoryDirection.EXPENSE) R.string.import_expenses else R.string.import_income)) }) } } }
-            item { TextButton({ adding = true }, Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.add_category)) } }
+            item { AddRow(R.string.add_category) { adding = true } }
             items(ordered, key = { it.id }) { c ->
                 val parentArchived = c.parentId != null && list.find { it.id == c.parentId }?.archived == true
-                ListItem({ Text(c.name) }, Modifier.clickableRow { renaming = c }.padding(start = if (c.parentId != null) 24.dp else 0.dp),
-                    supportingContent = if (c.archived) ({ Text(stringResource(R.string.archived)) }) else null,
-                    trailingContent = { if (!parentArchived) TextButton({ vm.archiveCategory(c.id, !c.archived) }) { Text(stringResource(if (c.archived) R.string.unarchive else R.string.archive)) } },
-                    colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
+                val isle = LocalIsland.current; val child = c.parentId != null
+                Box(Modifier.padding(start = if (child) 30.dp else 0.dp)) {
+                    StoneRow({ NameStone(c.name, if (c.archived) MaterialTheme.colorScheme.surfaceVariant else if (direction == CategoryDirection.EXPENSE) isle.yellow else isle.land, if (child) 36.dp else 46.dp) }, c.name, if (c.archived) stringResource(R.string.archived) else null, { renaming = c }) {
+                        if (!parentArchived) TextButton({ vm.archiveCategory(c.id, !c.archived) }) { Text(stringResource(if (c.archived) R.string.unarchive else R.string.archive)) } }
+                }
             }
         }
     }
