@@ -8,6 +8,7 @@
 - New green colours in the whole app, and the Anek Latin typeface, which is bundled so the app still needs no internet.
 - Recent transactions say "Today" and "Yesterday".
 - New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
+- SMS apps that list several unread messages together are read one message at a time, and a message shown again is not added twice.
 
 ## 0.3.0
 

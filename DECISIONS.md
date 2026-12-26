@@ -54,3 +54,4 @@
 | 49 | Months without records are skipped, not shown empty | Paging through empty months tells the user nothing. The chart still shows gaps between used months, so time is not distorted. |
 | 50 | Unlikely entries get a warning, never a refusal | A person may really have more cash than they recorded. |
 | 51 | SMS notifications are read only from senders the user types in, matched on the whole name | Bank SMS are useful, but the SMS app also holds personal messages. Matching part of a name would let look-alike senders in. |
+| 52 | From a notification that joins unread SMS, only the newest is read | Read as one text, their amounts mix, and a login code hides the alerts after it. Each message was posted by itself first. |

@@ -210,6 +210,7 @@
     <string name="capture_senders_help">Only SMS from these senders are read.</string>
     <string name="capture_senders_explain">Type the sender as your SMS app shows it, such as 8001 or your bank\'s name. Use only bank senders. Messages from anyone else are ignored.\n\nAndroid can hide a bank\'s alerts while a one-time code from the same sender is still in your notifications. Clear it to see new alerts again, and paste any you missed.</string>
     <string name="capture_sender">Sender</string>
+    <string name="capture_sender_known">This sender is already added.</string>
     <string name="capture_prompts">Review prompts</string>
     <string name="capture_prompts_help">Allow a quiet notification when something needs review. It never shows amounts.</string>
     <string name="capture_unverified">No bank\'s alerts have been verified yet, so every detection needs your review.</string>

@@ -118,4 +118,17 @@ class PracticalUseTest : ScreenTest() {
         tab("Wallets"); tap("Bank"); tap("Check balance"); type("Actual balance", "5"); ui.onNode(hasText("Record the difference", substring = true)).performClick(); boxesStayVisible("Check balance"); again()
         icon("Review inbox"); tap("Paste a bank alert"); boxesStayVisible("Paste")
     }
+    private fun senders() { app.capture.setEnabled(true); setting("Bank SMS senders"); ui.waitUntilAtLeastOneExists(hasText("Sender") and hasSetTextAction(), 15_000) }
+    @Test fun aTypedSmsSenderIsNeverLostUnnoticed() {
+        senders(); type("Sender", "8001"); ui.onNodeWithText("Close").assertDoesNotExist(); tap("Add"); wait("Remove"); assertEquals(setOf("8001"), app.capture.senders.value)
+        type("Sender", " 80-01 "); wait("already added"); type("Sender", " - "); gone("already added"); ui.onNodeWithText("Add").assertDoesNotExist()
+        type("Sender", "HBL"); ui.onNode(hasSetTextAction()).performImeAction(); ui.waitUntil(5_000) { app.capture.senders.value.size == 2 }
+        type("Sender", "Mistake"); tap("Cancel"); gone("as your SMS app shows it"); assertEquals(setOf("8001", "HBL"), app.capture.senders.value)
+        ui.onNodeWithText("Bank SMS senders").performScrollTo().performClick(); wait("Remove"); ui.onAllNodes(hasText("Remove")).onFirst().performClick(); ui.waitUntil(5_000) { app.capture.senders.value == setOf("HBL") }
+        assertTrue(app.capture.allowsSender("hbl")); assertFalse(app.capture.allowsSender("8001")); app.capture.setEnabled(false); assertFalse(app.capture.allowsSender("HBL"))
+    }
+    @Test fun keyboardNeverCoversTheSmsSenderBox() {
+        shell("settings put secure show_ime_with_hard_keyboard 1"); app.capture.setEnabled(true); repeat(8) { app.capture.addSender("Bank $it") }; senders(); boxesStayVisible("SMS senders")
+        ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Bank 7")); ui.onNodeWithText("Bank 7").assertIsDisplayed()
+    }
 }

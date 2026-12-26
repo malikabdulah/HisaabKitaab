@@ -17,6 +17,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.input.ImeAction
 import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.data.local.CaptureDraftEntity
 import com.example.hisaabkitaab.data.local.CategoryEntity
@@ -99,7 +103,7 @@ fun CaptureSection(settings: CaptureSettings) {
     var access by remember { mutableStateOf(settings.hasAccess()) }
     var disclose by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
-    var editingSenders by remember { mutableStateOf(false) }
+    var editingSenders by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) { access = settings.hasAccess(); onPauseOrDispose { } }
     val notify = rememberLauncherForActivityResult(RequestPermission()) { }
     fun openAccess() = context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -126,14 +130,19 @@ fun CaptureSection(settings: CaptureSettings) {
 
 @Composable
 private fun SendersDialog(senders: List<String>, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    AlertDialog(close, { TextButton(close) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_senders)) }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.capture_senders_explain), style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(name, { name = it.take(SmsSender.MAX) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.capture_sender)) }, singleLine = true,
-                trailingIcon = { TextButton({ if (add(name)) name = "" }, enabled = SmsSender.normalize(name).isNotEmpty() && !SmsSender.matches(name, senders.toSet())) { Text(stringResource(R.string.add)) } })
-            LazyColumn(Modifier.heightIn(max = 240.dp)) { items(senders, key = { it }) { s ->
-                ListItem({ Text(s) }, trailingContent = { TextButton({ remove(s) }) { Text(stringResource(R.string.remove)) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
+    var name by rememberSaveable { mutableStateOf("") }
+    val usable = SmsSender.normalize(name).isNotEmpty(); val known = SmsSender.matches(name, senders.toSet())
+    val submit = { if (add(name)) name = "" }
+    // Closing with a sender still typed would lose it unnoticed, so the button adds it first.
+    AlertDialog({ if (!usable || known) close() }, { if (usable && !known) TextButton(submit) { Text(stringResource(R.string.add)) } else TextButton(close) { Text(stringResource(R.string.close)) } },
+        dismissButton = { if (usable && !known) TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.capture_senders)) }, text = {
+        // One list, so everything can be scrolled to when the keyboard leaves little room.
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item("name") { OutlinedTextField(name, { name = it.take(SmsSender.MAX) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.capture_sender)) }, singleLine = true, isError = known,
+                supportingText = if (known) { { Text(stringResource(R.string.capture_sender_known)) } } else null, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() })) }
+            items(senders, key = { "s$it" }) { s ->
+                ListItem({ Text(s) }, trailingContent = { TextButton({ remove(s) }) { Text(stringResource(R.string.remove)) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) }
+            item("explain") { Text(stringResource(R.string.capture_senders_explain), style = MaterialTheme.typography.bodySmall) }
         }
     })
 }

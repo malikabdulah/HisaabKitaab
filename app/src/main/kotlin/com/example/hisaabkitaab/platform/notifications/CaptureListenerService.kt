@@ -65,7 +65,8 @@ class CaptureListenerService : NotificationListenerService() {
         val x = n.extras ?: return
         val sender = x.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: return
         if (!app.capture.allowsSender(sender)) return
-        offer(sender, "${sbn.key}|${n.`when`}", x.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: x.getCharSequence(Notification.EXTRA_TEXT) ?: return, sbn.postTime)
+        // Not the notification's own key: some SMS apps post it again under a new one when another person writes.
+        offer(sender, "sms|${SmsSender.normalize(sender)}|${n.`when`}", SmsSender.newest(x.getCharSequence(Notification.EXTRA_TEXT), x.getCharSequence(Notification.EXTRA_BIG_TEXT)) ?: return, sbn.postTime)
     }
 
     private suspend fun process(a: Alert) {
