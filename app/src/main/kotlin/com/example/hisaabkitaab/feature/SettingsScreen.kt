@@ -117,6 +117,10 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
             SettingRow(R.string.import_csv, R.string.import_help, !busy) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
             SettingRow(R.string.export_csv, R.string.export_help, !busy) { protect { export.launch("hisaab-kitaab-${LocalDate.now()}.csv") } }
             SettingRow(R.string.backup, R.string.backup_help, !busy) { protect { passphraseFor = true } }
+            val every by prefs.backupEvery.collectAsStateWithLifecycle(); val lastBackup by prefs.lastBackup.collectAsStateWithLifecycle()
+            Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+                Text(if (lastBackup == 0L) stringResource(R.string.never_backed_up) else stringResource(R.string.last_backup, shortDate(Instant.ofEpochMilli(lastBackup).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())), style = MaterialTheme.typography.bodyMedium)
+                Picker(stringResource(R.string.backup_reminder), listOf(0, 7, 14, 30, 90), every, { if (it == 0) stringResource(R.string.never) else pluralStringResource(R.plurals.every_days, it, it) }, false) { prefs.setBackupEvery(it) } }
             SettingRow(R.string.restore, R.string.restore_help, !busy) { protect { passphraseFor = false } }
             SettingRow(R.string.delete_all, R.string.delete_help, !busy) { protect { deleting = true } }
         }

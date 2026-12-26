@@ -599,7 +599,7 @@
     <string name="adjust_note">Record the difference as an adjustment. It changes the balance, not income or spending.</string>
     <string name="import_statement">Import a statement</string>
     <string name="balance_history">Balance checks</string>
-    <string name="use_detected">Use %1$s</string>
+    <string name="use_detected">Detected: %1$s</string>
     <string name="detected_help">Your bank reported this. You will see what it changes before anything is saved.</string>
 
     <!-- Bank statements -->
@@ -645,4 +645,95 @@
     <string name="op_minus">Minus</string>
     <string name="op_times">Times</string>
     <string name="op_divide">Divided by</string>
+
+    <!-- Brokers and investing -->
+    <string name="brokers">Brokers</string>
+    <string name="broker_send">Send money</string>
+    <string name="broker_take">Take money out</string>
+    <string name="broker_value">Update value</string>
+    <string name="broker_dividend">Dividend</string>
+    <string name="broker_charge">Charge</string>
+    <string name="broker_target">Monthly target</string>
+    <string name="broker_put_in">Put in so far</string>
+    <string name="broker_worth">Worth</string>
+    <string name="broker_gain">Gain</string>
+    <string name="broker_loss">Loss</string>
+    <string name="broker_note">Kept apart from your everyday money. Sending money here is not spending. Values are the ones you enter.</string>
+    <string name="valued_on">Valued %1$s</string>
+    <string name="on_its_way">%1$s on its way</string>
+    <string name="sent_on">Sent %1$s</string>
+    <string name="it_arrived">It arrived</string>
+    <string name="sent_this_month">Sent this month</string>
+    <string name="past_values">Past values</string>
+    <string name="broker_send_help">It leaves your account now and waits as on its way until you confirm that it arrived.</string>
+    <string name="broker_value_help">What your broker shows for everything you hold there.</string>
+    <string name="amount_arrived">Amount that arrived</string>
+    <string name="arrived_less">%1$s less than you sent. It will be recorded as a charge.</string>
+    <string name="value_includes_cash">This includes cash waiting at the broker</string>
+    <string name="cash_at_broker">Cash waiting there</string>
+    <string name="free_to_invest">Free to invest</string>
+    <string name="invest_aside">In funds or held for others</string>
+    <string name="invest_people">You owe people</string>
+    <string name="invest_spending">Rest of this month\'s budget</string>
+    <string name="invest_note">A guide from your own records, not advice. The app never moves money or places orders.</string>
+
+    <!-- Loans -->
+    <string name="loans_mine">What they owe you</string>
+    <string name="loans_theirs">What you owe them</string>
+    <string name="left_of">%1$s left of %2$s</string>
+    <string name="loan_due">%1$s due %2$s</string>
+    <string name="loan_overdue">%1$s was due %2$s</string>
+    <string name="loan_terms">Due date</string>
+    <string name="first_due">First due %1$s</string>
+    <string name="choose_due">Choose a due date</string>
+    <string name="installment">Each installment (optional)</string>
+    <string name="installment_every">Every</string>
+    <plurals name="months_n"><item quantity="one">%1$d month</item><item quantity="other">%1$d months</item></plurals>
+    <string name="remind">Remind</string>
+    <string name="reminder_text">Hi %1$s, a small reminder about the %2$s from me.</string>
+    <string name="reminder_due">It is due %1$s.</string>
+    <string name="write_off">Write off</string>
+    <string name="write_off_title">Write off %1$s?</string>
+    <string name="write_off_mine">You stop expecting this money. No cash comes in, and it does not count as spending.</string>
+    <string name="write_off_theirs">They let you keep this money. No cash moves, and it does not count as income.</string>
+    <string name="share_statement">Share statement</string>
+    <string name="statement_with">Hisaab with %1$s</string>
+
+    <!-- Receipts -->
+    <string name="receipt">Receipt</string>
+    <string name="add_receipt">Add receipt photo</string>
+    <string name="change_receipt">Change photo</string>
+    <string name="receipt_failed">That picture could not be read.</string>
+    <string name="receipt_note">Kept encrypted on this phone. Photos are not part of backups.</string>
+
+    <!-- Backups -->
+    <string name="backup_unreadable">The backup was saved but could not be read back, so do not rely on it. Try another place.</string>
+    <string name="never_backed_up">No backup has been made yet.</string>
+    <string name="last_backup">Last backup %1$s</string>
+    <string name="backup_reminder">Remind me to back up</string>
+    <string name="never">Never</string>
+    <plurals name="every_days"><item quantity="one">Every day</item><item quantity="other">Every %1$d days</item></plurals>
+    <plurals name="backup_due"><item quantity="one">No backup for %1$d day</item><item quantity="other">No backup for %1$d days</item></plurals>
+    <string name="back_up">Back up</string>
+
+    <!-- Insights -->
+    <string name="how_it_goes">How it is going</string>
+    <string name="kept_share">You kept %1$d%% of your income.</string>
+    <string name="spent_beyond">You spent %1$d%% more than your income.</string>
+    <string name="no_rate">No income recorded, so there is no savings rate.</string>
+    <string name="pace_projected">Estimate: about %1$s spent by %2$s.</string>
+    <string name="pace_how">What you spent so far, plus %1$s a day for the days left. One-off payments such as rent are counted once.</string>
+    <string name="pace_early">An estimate for the month appears after five days.</string>
+    <string name="larger_than_usual">Larger than usual</string>
+    <string name="usual_for">Usually about %1$s for %2$s</string>
+    <string name="regular_costs">Regular costs</string>
+    <string name="a_year_all">All of them, for a year</string>
+    <string name="a_year">%1$s a year</string>
+    <string name="went_up">Went up from %1$s to %2$s</string>
+    <string name="went_down">Went down from %1$s to %2$s</string>
+    <string name="expected_paid">Expected %1$s, last paid %2$s</string>
+    <string name="replay">The month, day by day</string>
+    <string name="up_to">Up to %1$s</string>
+    <string name="play">Play</string>
+    <string name="day">Day</string>
 </resources>

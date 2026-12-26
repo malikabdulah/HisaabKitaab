@@ -26,19 +26,22 @@ class PracticalUseTest : ScreenTest() {
     private fun arrow(name: String) = ui.onNodeWithContentDescription(name)
     private fun shell(c: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(c)).bufferedReader().readText()
 
+    /** Home shows the month alone while the year is this one. Its spoken name always has both. */
+    private fun titled(d: LocalDate) = ui.waitUntilAtLeastOneExists(hasContentDescription(d.format(month)), 15_000)
+
     @Test fun onlyMonthsWithRecordsCanBeVisited() {
-        wait(first.format(month)); arrow("Previous month").assertDoesNotExist(); arrow("Next month").assertDoesNotExist()
+        titled(first); arrow("Previous month").assertDoesNotExist(); arrow("Next month").assertDoesNotExist()
         spend("Three back", first.minusMonths(3)); spend("Two years back", first.minusMonths(24))
         ui.waitUntilAtLeastOneExists(hasContentDescription("Previous month"), 10_000); arrow("Next month").assertIsNotEnabled()
-        icon("Previous month"); wait(first.minusMonths(3).format(month)); wait("Three back"); wait("Transactions in"); gone("Available to spend")
+        icon("Previous month"); titled(first.minusMonths(3)); wait("Three back"); wait("Transactions in"); gone("Available to spend")
         arrow("Previous month").assertIsNotEnabled() // Home stops at one year.
         tab("Insights"); icon("Previous month"); wait(first.minusMonths(24).format(month)); arrow("Previous month").assertIsNotEnabled()
-        tab("Home"); wait(first.format(month)); wait("Available to spend")
+        tab("Home"); titled(first); wait("Available to spend")
     }
     @Test fun nextMonthAppearsOnlyWhenSomethingIsPlanned() {
         val next = first.plusMonths(1); val id = spend("Planned", next)
-        ui.waitUntilAtLeastOneExists(hasContentDescription("Next month"), 10_000); icon("Next month"); wait(next.format(month)); arrow("Next month").assertIsNotEnabled()
-        runBlocking { services.ledger.reverse(id) }; wait(first.format(month)); ui.waitUntilDoesNotExist(hasContentDescription("Next month"), 10_000)
+        ui.waitUntilAtLeastOneExists(hasContentDescription("Next month"), 10_000); icon("Next month"); titled(next); arrow("Next month").assertIsNotEnabled()
+        runBlocking { services.ledger.reverse(id) }; titled(first); ui.waitUntilDoesNotExist(hasContentDescription("Next month"), 10_000)
     }
     @Test fun datesStopOneMonthAhead() {
         openAdd("Expense"); ui.onNode(hasText("Date:", substring = true) and hasClickAction()).performScrollTo().press(); wait("OK")

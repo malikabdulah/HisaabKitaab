@@ -47,6 +47,8 @@ fun uncoveredBills(due: List<DueItem>, funds: List<FundBalance>): Long = due.fil
     if (fund == null) total else maxOf(0, total - maxOf(0, funds.find { it.id == fund }?.balanceMinor ?: 0))
 }.sum()
 
+data class PaidRegular(val recurringId: String, val dueDay: Long, val minor: Long)
+
 @Dao
 interface RecurringDao {
     @Upsert suspend fun save(r: RecurringEntity)
@@ -62,6 +64,10 @@ interface RecurringDao {
     @Query("""SELECT recurringId, dueDay FROM recurring_occurrence o WHERE skipped = 1 OR EXISTS (SELECT 1 FROM entry e WHERE e.logicalEventId = o.eventId
         AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id))""")
     suspend fun resolvedNow(): List<Resolved>
+    /** What was really paid each time, oldest first. */
+    @Query("""SELECT o.recurringId AS recurringId, o.dueDay AS dueDay, ABS(p.signedMinor) AS minor FROM recurring_occurrence o JOIN entry e ON e.logicalEventId = o.eventId JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
+        WHERE o.skipped = 0 AND a.kind IN ('EXPENSE','INCOME') AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id) ORDER BY o.dueDay""")
+    fun paid(): Flow<List<PaidRegular>>
     @Query("SELECT EXISTS(SELECT 1 FROM recurring_occurrence WHERE eventId = :event)") suspend fun isLinked(event: String): Boolean
     @Upsert suspend fun resolve(rows: List<OccurrenceEntity>)
 

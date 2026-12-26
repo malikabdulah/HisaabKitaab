@@ -93,6 +93,7 @@ class LedgerRepository(
         if (e.reversesId != null || dao.isReversed(entryId)) return@withTransaction null
         val rows = dao.postings(entryId).map { it to dao.account(it.accountId)!!.kind }
         val own = rows.filter { it.second.isUserAccount }.map { it.first }
+        if (rows.any { it.second == AccountKind.BROKER || it.second == AccountKind.TRANSIT }) return@withTransaction null // The ordinary form has no place for these.
         fun make(type: AddType, amount: Long, account: String, to: String? = null, category: String? = null, fee: PostingEntity? = null) =
             EditableEntry(entryId, type, amount, account, to, category, fee?.signedMinor ?: 0, fee?.categoryId, e.title, e.notes, e.epochDay, e.version, e.fundId, e.logicalEventId)
         when (e.type) {
@@ -122,6 +123,25 @@ class LedgerRepository(
             result
         }
     } catch (r: Rollback) { r.result }
+
+    private suspend fun transit(broker: LedgerAccount): LedgerAccount { val id = "transit:${broker.id}"
+        dao.seedAccounts(listOf(AccountEntity(id, dao.account(broker.id)!!.name, AccountKind.TRANSIT, broker.currency, createdAt = now()))); return account(id)!! }
+    /** The money has left the bank but is not at the broker yet. It is the user's own all the way, so it is never spending. */
+    suspend fun sendToBroker(from: LedgerAccount, broker: LedgerAccount, amount: Long, date: LocalDate, key: String): CommandResult = db.withTransaction { postInTransaction(EntryCommand.Transfer(from, transit(broker), amount), EntryDetails(date), key) }
+    /** The deposit from [event] arrived. Anything missing was a charge on the way. Confirming again changes nothing. */
+    suspend fun arriveAtBroker(broker: LedgerAccount, event: String, amount: Long, date: LocalDate, key: String): CommandResult = db.withTransaction {
+        if (db.data().effectiveBySource("broker:$event").isNotEmpty()) return@withTransaction CommandResult.Conflict
+        val sent = db.extras().sentAmount(event) ?: return@withTransaction CommandResult.NotFound
+        if (amount > sent) return@withTransaction CommandResult.Invalid(LedgerError.EXCEEDS_OUTSTANDING)
+        postInTransaction(EntryCommand.Transfer(transit(broker), broker, amount, sent - amount, "fees".takeIf { amount < sent }), EntryDetails(date, source = "broker:$event"), key)
+    }
+
+    /** Gives up what is left of one loan. No cash moves and nothing counts as income or spending. */
+    suspend fun writeOff(account: LedgerAccount, debtEvent: String, amount: Long, date: LocalDate, key: String): CommandResult = db.withTransaction {
+        val r = postInTransaction(EntryCommand.WriteOff(account, amount, 0), EntryDetails(date), key)
+        if (r is CommandResult.Success) db.extras().setPayment(DebtPaymentEntity(dao.entry(r.entryId)!!.logicalEventId, debtEvent))
+        r
+    }
 
     suspend fun setArchived(id: String, archived: Boolean) = dao.setArchived(id, archived) == 1
 
@@ -258,6 +278,7 @@ class LedgerRepository(
         val overpaid = dao.postings(entryId).map { it.accountId }.distinct().any { id ->
             when (dao.account(id)?.kind) {
                 AccountKind.RECEIVABLE -> db.people().balance(id) < 0
+                AccountKind.TRANSIT -> db.people().balance(id) < 0 // It has already arrived, so sending it cannot be undone first.
                 AccountKind.PAYABLE, AccountKind.CUSTODIAL -> db.people().balance(id) > 0
                 else -> false
             }

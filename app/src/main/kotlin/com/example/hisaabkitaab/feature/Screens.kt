@@ -166,7 +166,10 @@ fun ActivityScreen(vm: LedgerViewModel, rows: List<ActivityRow>?, accounts: List
 }
 
 @Composable
-fun WalletsScreen(o: Overview?, checks: Map<String, ReconciliationState>, people: List<PersonBalance>, onPerson: (String) -> Unit, funds: List<FundBalance>, onFund: (String) -> Unit, onAddFund: () -> Unit, onOpen: (String) -> Unit, onAddAccount: () -> Unit) {
+fun WalletsScreen(vm: LedgerViewModel, plan: PlanView?, onBroker: (String) -> Unit, o: Overview?, checks: Map<String, ReconciliationState>, people: List<PersonBalance>, onPerson: (String) -> Unit, funds: List<FundBalance>, onFund: (String) -> Unit, onAddFund: () -> Unit, onOpen: (String) -> Unit, onAddAccount: () -> Unit) {
+    val brokers by vm.brokers.collectAsStateWithLifecycle(); val values by vm.brokerValues.collectAsStateWithLifecycle()
+    var investing by remember { mutableStateOf(false) }
+    if (investing && plan != null) InvestDialog(plan) { investing = false }
     if (o == null) return Loading()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = Edges, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val (liquid, cards) = o.accounts.filter { !it.archived }.partition { it.kind.isLiquid }
@@ -189,6 +192,11 @@ fun WalletsScreen(o: Overview?, checks: Map<String, ReconciliationState>, people
                     }
                 }
             }
+        }
+        if (brokers.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.brokers)) }
+            items(brokers, key = { "k" + it.id }) { b -> BrokerRow(b, values.firstOrNull { it.accountId == b.id }) { onBroker(b.id) } }
+            if (plan != null) item { FlatRow({ investing = true }, { Text(stringResource(R.string.free_to_invest)) }, supporting = { Text(stringResource(R.string.see_calculation)) }, trailing = { Text(money(com.example.hisaabkitaab.domain.budget.InvestPlanner.plan(plan.inputs, plan.payables).free), style = MaterialTheme.typography.titleMedium.merge(Tabular)) }) }
         }
         item { OutlinedButton(onAddAccount, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_account)) } }
         item { SectionTitle(stringResource(R.string.funds)); Text(stringResource(R.string.funds_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -217,6 +225,9 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
             Text(stringResource(R.string.trend_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             TrendChart(trend, o.period) { if (it in vm.months.value) vm.period.value = it }
         } }
+        item(key = "pace") { Column { PaceCard(vm, o) } }
+        item(key = "replay") { ReplayCard(vm, o) }
+        item(key = "regular") { RegularCard(vm) }
         item { OutlinedButton(onReviewMonth, Modifier.fillMaxWidth()) { Text(stringResource(R.string.monthly_review)) } }
         item { SectionTitle(stringResource(R.string.budgets)) }
         if (budgets.isEmpty()) item { Text(stringResource(R.string.no_budgets), color = MaterialTheme.colorScheme.onSurfaceVariant) }

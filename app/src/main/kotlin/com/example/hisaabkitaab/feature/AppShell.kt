@@ -135,6 +135,8 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     val shownPlan = plan
 
     val opened = overview?.accounts?.find { it.id == accountId }
+    var brokerId by rememberSaveable { mutableStateOf<String?>(null) }
+    val brokers by vm.brokers.collectAsStateWithLifecycle(); val shownBroker = brokers.find { it.id == brokerId }
     val shownPerson = people.find { it.id == personId }
     val due by vm.due.collectAsStateWithLifecycle()
     val pay = { d: DueItem -> if (accounts.isEmpty()) addingAccount = true else { preset = d.toPreset(); adding = true } }
@@ -154,7 +156,9 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
         val free = (overview?.liquid ?: 0) - funds.sumOf { it.balanceMinor }
         FundScreen(vm, shownFund, funds, free, snack, { fundId = null }, { selected = it }) { if (accounts.isEmpty()) addingAccount = true else { preset = it; adding = true } }
     } else if (shownPerson != null) {
-        PersonScreen(vm, shownPerson, snack, { personId = null }, { selected = it }) { openMore(it) }
+        PersonScreen(vm, shownPerson, snack, { personId = null }, { selected = it }, { saved(it) }) { openMore(it) }
+    } else if (shownBroker != null) {
+        BrokerScreen(vm, shownBroker, accounts, snack, { brokerId = null }, { selected = it }) { saved(it) }
     } else if (opened != null) {
         AccountScreen(vm, opened, drafts?.size ?: 0, snack, { accountId = null }) { selected = it }
     } else {
@@ -178,6 +182,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                     hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settings = true }, plan = { planning = true }, regular = { regular = true }, people = { tab = Tab.WALLETS },
                     reviewMonth = { toReview?.let { vm.period.value = it; closing = true } },
                     seeAll = { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY },
+                    backupDays = prefs.lastBackup.collectAsStateWithLifecycle().value.let { prefs.backupDue() }, backUp = { settings = true },
                     addAccount = { addingAccount = true }, open = { selected = it }, reverse = { undoing = it },
                     editAmount = { e, title -> pad.edit(e, title); bar = BarMode.PAD; scope.launch { homeList.animateScrollToItem(0) } },
                 ))
@@ -195,7 +200,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                     else when (tab) {
                         Tab.HOME -> Unit
                         Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories) { selected = it }
-                        Tab.WALLETS -> WalletsScreen(overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
+                        Tab.WALLETS -> WalletsScreen(vm, plan, { brokerId = it }, overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
                         Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
                     }
                 }
@@ -307,6 +312,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 alerts.forEach { d -> Text(stringResource(R.string.linked_alert, alertTime(d))); TextButton({ vm.unlinkDraft(d.id); selected = null }) { Text(stringResource(R.string.unlink_alert)) } }
                 if (r.type in EVENT_TYPES) EventPick(events, eventLinks[r.logicalEventId]) { vm.setEvent(r.logicalEventId, it) }
                 if (r.notes.isNotBlank()) Text(r.notes)
+                ReceiptField(vm, r.logicalEventId)
                 if (detail?.second == true) Text(stringResource(R.string.reconciled_warning), color = MaterialTheme.colorScheme.error)
             }
         })

@@ -55,3 +55,13 @@
 | 50 | Unlikely entries get a warning, never a refusal | A person may really have more cash than they recorded. |
 | 51 | SMS notifications are read only from senders the user types in, matched on the whole name | Bank SMS are useful, but the SMS app also holds personal messages. Matching part of a name would let look-alike senders in. |
 | 52 | From a notification that joins unread SMS, only the newest is read | Read as one text, their amounts mix, and a login code hides the alerts after it. Each message was posted by itself first. |
+| 53 | A sentence that warns about sharing a code is set aside only when it holds no digits | "Never share your OTP" ends many real payment alerts. A sentence with digits could hold the code itself, so the whole message is dropped. |
+| 54 | A matching amount is only offered as the same payment | Two equal purchases in one shop are normal. A wrong merge hides money; a wrong offer costs one tap. |
+| 55 | A reported balance is compared at the time the bank gave it, and later entries are kept | Comparing it with the balance at the end of the day would count the afternoon twice. |
+| 56 | An account number's last digits alone never choose an account | Two cards can end alike. The account is filled in only after a payment from that source was recorded against it. |
+| 57 | A statement import adjusts the start, not the end | The gap belongs to the time before the statement. Undoing the import takes the adjustment back too. |
+| 58 | Money sent to a broker goes through an account of its own until it arrives | It is counted once at every moment and is never spending. What does not arrive is a charge. |
+| 59 | Writing off a debt is posted against equity | No cash moved, so neither income nor spending may change. |
+| 60 | What is left of each loan is worked out, not stored | It always adds up to the person's total, whatever is edited or reversed. |
+| 61 | The scale draws one weight per group, heaviest at the bottom, and joins the ones too thin to see | Drawn one by one, many small entries looked heavier than they were. |
+| 62 | A new database version for every shape that was ever pushed | A build with the older shape would refuse to open its own records. |

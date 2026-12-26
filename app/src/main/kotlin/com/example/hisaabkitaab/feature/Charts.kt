@@ -57,9 +57,9 @@ object ChartScale {
     }
 }
 
-/** Income and spending keep these colours everywhere they are charted. Checked for colour blindness and contrast in both themes. */
+/** The same two colours as the scale, so a side is recognised everywhere. */
 private data class ChartColors(val income: Color, val spending: Color)
-@Composable private fun chartColors() = if (MaterialTheme.colorScheme.background.luminance() < .5f) ChartColors(Color(0xFF2E9E78), Color(0xFFC77A2B)) else ChartColors(Color(0xFF1E8A63), Color(0xFFC4702A))
+@Composable private fun chartColors() = com.example.hisaabkitaab.core.ui.LocalAccents.current.let { ChartColors(it.income, it.spending) }
 
 @Composable private fun Key(color: Color, label: String) = Row(verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.size(10.dp).clip(CircleShape).background(color)); Spacer(Modifier.width(6.dp))

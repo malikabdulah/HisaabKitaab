@@ -17,7 +17,7 @@ data class AccountBalance(
 )
 data class PeriodTotals(val income: Long, val spending: Long, val inflow: Long, val outflow: Long)
 /** What one entry adds to each side of the month. A refund makes [spending] negative. */
-data class EntryWeight(val id: String, val income: Long, val spending: Long, val createdAt: Long, val accountId: String?, val categoryId: String?, val title: String)
+data class EntryWeight(val id: String, val income: Long, val spending: Long, val createdAt: Long, val accountId: String?, val categoryId: String?, val title: String, val epochDay: Long)
 data class CategoryTotal(val categoryId: String, val name: String, val totalMinor: Long)
 data class ActivityRow(
     val id: String, val logicalEventId: String, val type: EntryType, val epochDay: Long, val title: String,
@@ -71,7 +71,7 @@ interface LedgerDao {
     fun periodTotals(start: Long, end: Long): Flow<PeriodTotals>
 
     /** The entries behind [periodTotals], one row each. Reversed entries and their reversals cancel out, so both are left out. */
-    @Query("""SELECT en.id AS id, en.createdAt AS createdAt, en.title AS title,
+    @Query("""SELECT en.id AS id, en.createdAt AS createdAt, en.title AS title, en.epochDay AS epochDay,
           SUM(CASE WHEN a.kind = 'INCOME' THEN -p.signedMinor ELSE 0 END) AS income,
           SUM(CASE WHEN a.kind = 'EXPENSE' THEN p.signedMinor ELSE 0 END) AS spending,
           MAX(CASE WHEN a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') THEN a.id END) AS accountId,

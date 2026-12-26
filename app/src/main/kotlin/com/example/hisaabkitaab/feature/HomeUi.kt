@@ -67,7 +67,7 @@ import kotlin.math.sqrt
 /** Where Home can lead. */
 class HomeActions(
     val hide: () -> Unit, val inbox: () -> Unit, val settings: () -> Unit, val plan: () -> Unit, val regular: () -> Unit, val people: () -> Unit, val reviewMonth: () -> Unit,
-    val seeAll: (Period) -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit, val reverse: (ActivityRow) -> Unit, val editAmount: (EditableEntry, String) -> Unit,
+    val seeAll: (Period) -> Unit, /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit, val reverse: (ActivityRow) -> Unit, val editAmount: (EditableEntry, String) -> Unit,
 )
 
 /** What makes one weight on a pan. */
@@ -195,6 +195,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                     Column(Modifier.padding(horizontal = Edge).padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
                         if (now && plan != null || o.owed != 0L) MoneyCard(plan.takeIf { now }, o.owed, act.plan)
                         if (pending > 0) Waiting(Icons.Outlined.Inbox, pluralStringResource(R.plurals.to_review, pending, pending), act.inbox)
+                        if (now && act.backupDays != null && o.recent.size >= 5) Waiting(Icons.Outlined.Save, pluralStringResource(R.plurals.backup_due, act.backupDays, act.backupDays), act.backUp, R.string.back_up)
                         // A finished month to review is about today, so it would be misleading beside another month.
                         if (now && toReview != null) Waiting(Icons.Outlined.EventAvailable, stringResource(R.string.review_last_month, toReview.start.format(monthName)), act.reviewMonth)
                     }
@@ -329,11 +330,11 @@ private fun MoneyCard(p: PlanView?, owed: Long, onPlan: () -> Unit) {
 
 /** Something that needs the user, with the one thing to do about it. */
 @Composable
-private fun Waiting(icon: ImageVector, text: String, onReview: () -> Unit) =
+private fun Waiting(icon: ImageVector, text: String, onReview: () -> Unit, action: Int = R.string.review) =
     Row(Modifier.fillMaxWidth().card().padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, Modifier.weight(1f), fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
-        Button(onReview, Modifier.heightIn(min = 44.dp), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 18.dp)) { Text(stringResource(R.string.review), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+        Button(onReview, Modifier.heightIn(min = 44.dp), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 18.dp)) { Text(stringResource(action), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
     }
 
 @Composable
@@ -476,7 +477,7 @@ private fun hang(angle: Float, s: Side): Offset {
 }
 
 @Composable
-private fun Scale(scale: Tarazu, weights: Pair<Period, List<Weight>>?, draft: Draft?, hidden: Boolean, chosen: Side?, says: String, onSide: (Side) -> Unit) {
+internal fun Scale(scale: Tarazu, weights: Pair<Period, List<Weight>>?, draft: Draft?, hidden: Boolean, chosen: Side?, says: String, onSide: (Side) -> Unit) {
     val a = LocalAccents.current
     val resolver = LocalContext.current.contentResolver
     var frame by remember { mutableIntStateOf(0) }

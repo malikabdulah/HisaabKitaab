@@ -15,6 +15,10 @@
 - Bank statements saved as CSV can be imported whole, money in and money out together. The app finds the table, checks that every balance follows from the one before, skips what you already have, and can make the closing balance match without touching income or spending. Importing the same file twice adds nothing, and an import can be undone. PDF statements are not supported.
 - Number pad: see what an amount does to your budget and daily figure before you record it. There is a calculator, a quick date, clear, add another, and favourites (hold a category).
 - Buttons and keys answer with a light touch, if touch vibration is on in your phone's settings.
+- Brokers: send money, confirm that it arrived, record dividends, charges and dated values, and set a monthly target. Money there is kept out of what you can spend. "Free to invest" shows how it is worked out.
+- Loans: each one shows what is left, with a due date or installments, and can be repaid, written off or reminded about by itself. A person's whole statement can be shared.
+- Insights: savings rate, an estimate for the month, unusual amounts, the yearly cost of regular bills with price changes, and the month played back on the scale.
+- Receipt photos on transactions. Backups are checked after saving, and the app reminds you when one is due.
 - Recent transactions say "Today" and "Yesterday".
 - New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
 - SMS apps that list several unread messages together are read one message at a time, and a message shown again is not added twice.

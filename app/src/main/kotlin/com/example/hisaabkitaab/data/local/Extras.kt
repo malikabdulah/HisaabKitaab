@@ -13,10 +13,10 @@ class ReceiptEntity(@PrimaryKey val logicalEventId: String, @ColumnInfo(typeAffi
 @Serializable
 data class BrokerPlanEntity(@PrimaryKey val accountId: String, val monthlyTargetMinor: Long)
 
-/** What a broker account was worth on a day. [includesCash] says whether money waiting there is already part of [valueMinor]. */
+/** What a broker account was worth on a day. [cashMinor] waits there uninvested, and [includesCash] says whether [valueMinor] already has it. */
 @Entity(tableName = "broker_value", foreignKeys = [ForeignKey(AccountEntity::class, ["id"], ["accountId"], onDelete = ForeignKey.RESTRICT)], indices = [Index("accountId")])
 @Serializable
-data class BrokerValueEntity(@PrimaryKey val id: String, val accountId: String, val epochDay: Long, val valueMinor: Long, val includesCash: Boolean, val createdAt: Long)
+data class BrokerValueEntity(@PrimaryKey val id: String, val accountId: String, val epochDay: Long, val valueMinor: Long, @ColumnInfo(defaultValue = "0") val cashMinor: Long, val includesCash: Boolean, val createdAt: Long)
 
 /** Terms agreed for one loan. The amount and what is left always come from the ledger. */
 @Entity(tableName = "debt_terms")
@@ -28,7 +28,7 @@ data class DebtTermsEntity(@PrimaryKey val eventId: String, val dueDay: Long? = 
 @Serializable
 data class DebtPaymentEntity(@PrimaryKey val paymentEventId: String, val debtEventId: String)
 
-data class BrokerAccount(val id: String, val name: String, val archived: Boolean, val cashMinor: Long, val transitMinor: Long, val depositedMinor: Long, val monthMinor: Long, val targetMinor: Long)
+data class BrokerAccount(val id: String, val name: String, val archived: Boolean, val cashMinor: Long, val transitMinor: Long, val monthMinor: Long, val targetMinor: Long)
 /** A loan or a repayment with one person. [signedMinor] is above zero when it raises what is owed. */
 data class DebtRow(val entryId: String, val eventId: String, val type: com.example.hisaabkitaab.domain.ledger.EntryType, val epochDay: Long, val createdAt: Long, val title: String, val signedMinor: Long, val mine: Boolean)
 
@@ -43,9 +43,7 @@ interface ExtrasDao {
 
     @Query("""SELECT a.id, a.name, a.archived, COALESCE((SELECT SUM(p.signedMinor) FROM posting p WHERE p.accountId = a.id), 0) AS cashMinor,
           COALESCE((SELECT SUM(p.signedMinor) FROM posting p WHERE p.accountId = 'transit:' || a.id), 0) AS transitMinor,
-          COALESCE((SELECT SUM(p.signedMinor) FROM posting p JOIN entry e ON e.id = p.entryId WHERE p.accountId = a.id AND e.type IN ('TRANSFER','OPENING')), 0) AS depositedMinor,
-          COALESCE((SELECT -SUM(p.signedMinor) FROM posting p JOIN entry e ON e.id = p.entryId JOIN account x ON x.id = p.accountId WHERE e.type = 'TRANSFER' AND e.epochDay >= :from AND e.epochDay < :to
-             AND x.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND EXISTS (SELECT 1 FROM posting q WHERE q.entryId = e.id AND q.accountId IN (a.id, 'transit:' || a.id))), 0) AS monthMinor,
+          COALESCE((SELECT SUM(p.signedMinor) FROM posting p JOIN entry e ON e.id = p.entryId WHERE e.type = 'TRANSFER' AND e.epochDay >= :from AND e.epochDay < :to AND p.accountId IN (a.id, 'transit:' || a.id)), 0) AS monthMinor,
           COALESCE((SELECT monthlyTargetMinor FROM broker_plan b WHERE b.accountId = a.id), 0) AS targetMinor
         FROM account a WHERE a.kind = 'BROKER' ORDER BY a.archived, a.createdAt""")
     fun brokers(from: Long, to: Long): Flow<List<BrokerAccount>>
@@ -66,6 +64,10 @@ interface ExtrasDao {
         FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
         WHERE a.id IN ('recv:' || :person, 'pay:' || :person) AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id) ORDER BY e.epochDay, e.createdAt""")
     fun debts(person: String): Flow<List<DebtRow>>
+    /** What a deposit put on its way, or null once it was undone. */
+    @Query("""SELECT p.signedMinor FROM entry e JOIN posting p ON p.entryId = e.id WHERE e.logicalEventId = :event AND p.accountId LIKE 'transit:%' AND p.signedMinor > 0 AND e.reversesId IS NULL
+        AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id) LIMIT 1""")
+    suspend fun sentAmount(event: String): Long?
     @Query("SELECT * FROM debt_terms") fun terms(): Flow<List<DebtTermsEntity>>
     @Query("SELECT * FROM debt_payment") fun payments(): Flow<List<DebtPaymentEntity>>
     @Upsert suspend fun setTerms(t: DebtTermsEntity)

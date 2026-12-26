@@ -43,7 +43,7 @@ class LedgerFilesTest {
 
     @Test fun migrationsKeepRecords() {
         migrations.createDatabase("mig.db", 1).use { it.execSQL("INSERT INTO account VALUES('a','Old','CASH','PKR',NULL,0,1)") }
-        migrations.runMigrationsAndValidate("mig.db", 9, true).use { d ->
+        migrations.runMigrationsAndValidate("mig.db", 12, true).use { d ->
             d.query("SELECT name FROM account").use { c -> assertTrue(c.moveToFirst()); assertEquals("Old", c.getString(0)) }
         }
     }

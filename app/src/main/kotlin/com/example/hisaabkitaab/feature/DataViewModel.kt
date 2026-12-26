@@ -33,7 +33,7 @@ data class CsvFile(val header: List<String>, val rows: List<List<String>>, val m
 data class ImportDone(val batchId: String, val added: Int, val present: Int, val invalid: Int, val adjusted: Boolean = false)
 
 /** File operations. Work runs in viewModelScope so it survives rotation. */
-class DataViewModel(private val services: LedgerServices, private val resolver: ContentResolver) : ViewModel() {
+class DataViewModel(private val services: LedgerServices, private val resolver: ContentResolver, private val onBackedUp: () -> Unit = {}) : ViewModel() {
     val busy = MutableStateFlow(false)
     val message = MutableStateFlow<Message?>(null)
     val csv = MutableStateFlow<CsvFile?>(null)
@@ -65,7 +65,14 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
 
     fun backup(uri: Uri) = work {
         val pass = passphrase ?: throw IOException()
-        try { write(uri, services.files.backup(pass)) } finally { pass.fill('\u0000'); passphrase = null }
+        try {
+            write(uri, services.files.backup(pass))
+            // Opened again from where it was saved. A backup that cannot be read is worse than none, so it is not counted as one.
+            val back = (resolver.openInputStream(uri) ?: throw IOException()).use { it.readBytes() }
+            val whole = try { services.files.read(back, pass).entries.size == services.db.data().allEntries().size } catch (e: BackupException) { false } catch (e: InvalidBackupContents) { false }
+            if (!whole) return@work Message(R.string.backup_unreadable)
+        } finally { pass.fill('\u0000'); passphrase = null }
+        onBackedUp()
         Message(R.string.msg_backed_up)
     }
 

@@ -15,7 +15,7 @@ object DefaultCategories {
         group("bills", "Bills & Utilities", "phone" to "Phone & Internet", "subscriptions" to "Subscriptions")
         listOf("shopping" to "Shopping", "health" to "Healthcare", "education" to "Education", "entertainment" to "Entertainment",
             "housing" to "Housing", "travel" to "Travel", "gifts" to "Gifts", "fees" to "Fees", "other" to "Other").forEach { (i, n) -> group(i, n) }
-        listOf("allowance" to "Allowance", "salary" to "Salary", "freelance" to "Freelance", "gift" to "Gift", "other" to "Other")
+        listOf("allowance" to "Allowance", "salary" to "Salary", "freelance" to "Freelance", "gift" to "Gift", "other" to "Other", "dividend" to "Dividends")
             .forEach { (i, n) -> add(CategoryEntity("income.$i", n, CategoryDirection.INCOME, displayOrder = size)) }
     }
 }

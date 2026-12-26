@@ -84,6 +84,9 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     /** What stands on the scale: every entry that counts towards the month on screen, with the month it belongs to. */
     val weights: StateFlow<Pair<Period, List<EntryWeight>>?> = period.flatMapLatest { p -> dao.weights(p.start.toEpochDay(), p.endExclusive.toEpochDay()).map { p to it } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** The six months before the one on screen, to say what is usual. */
+    val earlier: StateFlow<List<EntryWeight>> = period.flatMapLatest { p -> dao.weights(p.start.minusMonths(6).toEpochDay(), p.start.toEpochDay()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val paidRegular: StateFlow<List<PaidRegular>> = services.db.recurring().paid().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     /** The month before the one on screen, for comparison. Null when nothing was recorded in it. */
     val before: StateFlow<Pair<Period, PeriodTotals>?> = combine(period, months, prefs.startDay) { p, all, first -> Period.monthly(p.start.minusDays(1), first).takeIf { b -> all.any { it.start == b.start } } }
         .flatMapLatest { b -> if (b == null) flowOf(null) else dao.periodTotals(b.start.toEpochDay(), b.endExclusive.toEpochDay()).map { b to it } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -260,6 +263,30 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
 
     val plan: StateFlow<PlanView?> = planFlow(services.db, prefs.startDay).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val brokers: StateFlow<List<BrokerAccount>> = prefs.startDay.flatMapLatest { first -> val p = Period.monthly(LocalDate.now(), first); services.db.extras().brokers(p.start.toEpochDay(), p.endExclusive.toEpochDay()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val brokerValues: StateFlow<List<BrokerValueEntity>> = services.db.extras().values().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun inTransit(id: String) = services.db.extras().inTransit(id)
+    fun setTarget(id: String, minor: Long) = viewModelScope.launch { services.db.extras().setBrokerPlan(BrokerPlanEntity(id, minor)) }
+    fun setValue(id: String, day: Long, value: Long, cash: Long, includes: Boolean) = viewModelScope.launch { services.db.extras().setValue(BrokerValueEntity(UUID.randomUUID().toString(), id, day, value, cash, includes, System.currentTimeMillis())) }
+    fun removeValue(id: String) = viewModelScope.launch { services.db.extras().removeValue(id) }
+    fun brokerArrived(id: String, event: String, amount: Long, day: LocalDate, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard { repo.account(id)?.let { repo.arriveAtBroker(it, event, amount, day, key) } ?: CommandResult.NotFound }) }
+    fun brokerMove(id: String, act: BrokerAct, other: String?, amount: Long, day: LocalDate, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard {
+        val b = repo.account(id) ?: return@guard CommandResult.NotFound; val o = other?.let { repo.account(it) }
+        when (act) {
+            BrokerAct.SEND -> repo.sendToBroker(o ?: return@guard CommandResult.NotFound, b, amount, day, key); BrokerAct.TAKE -> repo.post(EntryCommand.Transfer(b, o ?: return@guard CommandResult.NotFound, amount), EntryDetails(day), key)
+            BrokerAct.DIVIDEND -> repo.post(EntryCommand.Income(b, amount, "income.dividend"), EntryDetails(day), key); BrokerAct.CHARGE -> repo.post(EntryCommand.Expense(b, amount, "fees"), EntryDetails(day), key); else -> CommandResult.NotFound }
+    }) }
+
+    fun debtRows(person: String) = services.db.extras().debts(person)
+    val debtTerms: StateFlow<List<DebtTermsEntity>> = services.db.extras().terms().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val debtPayments: StateFlow<List<DebtPaymentEntity>> = services.db.extras().payments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun setTerms(event: String, due: Long?, installment: Long?, every: Int) = viewModelScope.launch { services.db.extras().setTerms(DebtTermsEntity(event, due, installment, every)) }
+    fun writeOff(p: PersonBalance, mine: Boolean, l: com.example.hisaabkitaab.domain.people.Loan, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        done(guard { repo.account(if (mine) p.receivableId else p.payableId)?.let { repo.writeOff(it, l.id, l.left, LocalDate.now(), key) } ?: CommandResult.NotFound }) }
+
+    suspend fun receipt(event: String) = services.db.extras().receipt(event)
+    fun setReceipt(event: String, image: ByteArray?, done: () -> Unit) = viewModelScope.launch { services.db.extras().run { if (image == null) removeReceipt(event) else setReceipt(ReceiptEntity(event, image, System.currentTimeMillis())) }; done() }
+
     fun renamePerson(id: String, name: String) = viewModelScope.launch { services.db.people().rename(id, name.trim()) }
     fun setPersonArchived(id: String, archived: Boolean) = viewModelScope.launch { services.db.people().setArchived(id, archived) }
     fun refundable() = dao.activity("", 100, listOf(EntryType.EXPENSE, EntryType.SHARED_EXPENSE))
@@ -284,7 +311,9 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
                 MoreKind.PAID_FOR_ME -> EntryCommand.PaidForUser(pay(), a, f.categoryId.orEmpty())
             }
             val details = EntryDetails(f.date, f.title, f.notes, refundOfEvent = f.refundOfEvent, fundId = f.fundId, eventLink = f.eventId?.let(::EventLink))
-            if (f.draftId != null) repo.confirmDraft(f.draftId, command, details) else repo.post(command, details, f.key)
+            val r = if (f.draftId != null) repo.confirmDraft(f.draftId, command, details) else repo.post(command, details, f.key)
+            if (r is CommandResult.Success && f.loanId != null) dao.entry(r.entryId)?.let { services.db.extras().setPayment(DebtPaymentEntity(it.logicalEventId, f.loanId)) }
+            r
         })
     }
 

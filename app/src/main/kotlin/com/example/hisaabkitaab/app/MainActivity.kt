@@ -79,7 +79,7 @@ class MainActivity : FragmentActivity() {
                     null -> Surface(Modifier.fillMaxSize()) { Loading() }
                     is OpenResult.Ready -> if (locked) LockScreen { app.lock.prompt(this@MainActivity) } else AppShell(
                         viewModel(factory = viewModelFactory { initializer { LedgerViewModel(r.services, app.ui) { DueReminders.sync(app, r.services.db) } } }),
-                        viewModel(factory = viewModelFactory { initializer { DataViewModel(r.services, contentResolver) } }),
+                        viewModel(factory = viewModelFactory { initializer { DataViewModel(r.services, contentResolver) { app.ui.backedUp() } } }),
                         app.lock, app.capture, external, app.ui, onboarded, { prefs.edit { putBoolean("onboarded", true) }; onboarded = true },
                     ) {
                         lifecycleScope.launch {

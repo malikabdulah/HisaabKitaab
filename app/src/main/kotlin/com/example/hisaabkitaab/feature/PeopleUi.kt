@@ -39,11 +39,11 @@ enum class MoreKind(val label: Int, val help: Int) {
 }
 
 /** What to open the sheet with. Every field is only a starting value the user can change. */
-data class MoreStart(val kind: MoreKind, val person: PersonBalance? = null, val refund: RefundTarget? = null, val draft: CaptureDraftEntity? = null)
+data class MoreStart(val kind: MoreKind, val person: PersonBalance? = null, val refund: RefundTarget? = null, val draft: CaptureDraftEntity? = null, /** The loan a repayment is for, and what is due on it. */ val loanId: String? = null, val amountMinor: Long? = null)
 
 data class MoreForm(
     val kind: MoreKind, val amountMinor: Long, val accountId: String?, val people: List<Pair<String, Long>>, val ownShare: Long,
-    val categoryId: String?, val refundOfEvent: String?, val title: String, val notes: String, val date: LocalDate, val key: String, val draftId: String?, val fundId: String? = null, val eventId: String? = null,
+    val categoryId: String?, val refundOfEvent: String?, val title: String, val notes: String, val date: LocalDate, val key: String, val draftId: String?, val fundId: String? = null, val eventId: String? = null, val loanId: String? = null,
 )
 
 private val NameList = listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<String>, String>({ it.toList() }, { it.toMutableStateList() })
@@ -59,7 +59,7 @@ private fun PersonChips(people: List<PersonBalance>, taken: List<String>, onPick
 fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalance>, categories: List<CategoryEntity>, people: List<PersonBalance>, funds: List<FundBalance>, events: List<EventTotal>, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
     val kind = start.kind
     val limit = when (kind) { MoreKind.GOT_BACK -> start.person?.owesMe; MoreKind.PAID_BACK -> start.person?.iOwe; else -> null }
-    var amount by rememberSaveable { mutableStateOf((start.draft?.amountMinor ?: limit ?: start.refund?.remaining)?.let(Money::toInput).orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf((start.draft?.amountMinor ?: start.amountMinor ?: limit ?: start.refund?.remaining)?.let(Money::toInput).orEmpty()) }
     val usable = accounts.filter { kind != MoreKind.BORROW || it.kind.isLiquid }
     var account by rememberSaveable { mutableStateOf(usable.singleOrNull()?.id) }
     var person by rememberSaveable { mutableStateOf(start.person?.name.orEmpty()) }
@@ -168,7 +168,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                 else if (ready) {
                     saving = true
                     val who = if (kind == MoreKind.SPLIT) names.zip(split!!.others) else if (kind == MoreKind.REFUND) emptyList() else listOf(person.trim() to minor!!)
-                    vm.saveMore(MoreForm(kind, minor!!, account, who, split?.own ?: 0, refund?.categoryId ?: category, refund?.eventId, title, notes, LocalDate.ofEpochDay(day), key, start.draft?.id, fund?.id.takeIf { toFund && kind == MoreKind.REFUND }, event)) { r ->
+                    vm.saveMore(MoreForm(kind, minor!!, account, who, split?.own ?: 0, refund?.categoryId ?: category, refund?.eventId, title, notes, LocalDate.ofEpochDay(day), key, start.draft?.id, fund?.id.takeIf { toFund && kind == MoreKind.REFUND }, event, loanId = start.loanId)) { r ->
                         saving = false; if (r is CommandResult.Success) onSaved(r.entryId) else error = failure(r) }
                 }
             }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save)) }
@@ -196,7 +196,9 @@ fun PersonRow(p: PersonBalance, onClick: () -> Unit) = FlatRow(onClick, { Text(p
     } })
 
 @Composable
-fun PersonScreen(vm: LedgerViewModel, p: PersonBalance, snack: SnackbarHostState, back: () -> Unit, onOpen: (ActivityRow) -> Unit, onMore: (MoreStart) -> Unit) {
+fun PersonScreen(vm: LedgerViewModel, p: PersonBalance, snack: SnackbarHostState, back: () -> Unit, onOpen: (ActivityRow) -> Unit, onSaved: (String) -> Unit, onMore: (MoreStart) -> Unit) {
+    val debts by remember(p.id) { vm.debtRows(p.id) }.collectAsStateWithLifecycle(emptyList()); val terms by vm.debtTerms.collectAsStateWithLifecycle(); val tied by vm.debtPayments.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val rows by remember(p.id) { vm.personActivity(p) }.collectAsStateWithLifecycle(null)
     var renaming by remember { mutableStateOf(false) }
     val people by vm.people.collectAsStateWithLifecycle()
@@ -209,11 +211,15 @@ fun PersonScreen(vm: LedgerViewModel, p: PersonBalance, snack: SnackbarHostState
                 if (p.owesMe == 0L && p.iOwe == 0L) Text(stringResource(R.string.settled), style = big)
                 if (p.owesMe > 0 && p.iOwe > 0) Text(stringResource(R.string.not_netted), style = MaterialTheme.typography.bodySmall)
             }
+            listOf(true, false).forEach { mine -> val open = loansOf(debts, mine, terms, tied).filter { it.left > 0 }
+                if (open.size > 1 || open.any { it.terms.due != null }) item { SectionTitle(stringResource(if (mine) R.string.loans_mine else R.string.loans_theirs)) }
+                items(open, key = { (if (mine) "m" else "t") + it.id }) { l -> LoanCard(vm, p, l, mine, { onMore(MoreStart(if (mine) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, loanId = l.id, amountMinor = l.nextAmount ?: l.left)) }, onSaved) } }
             if (p.owesMe > 0) item { Button({ onMore(MoreStart(MoreKind.GOT_BACK, p)) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.got_back)) } }
             if (p.iOwe > 0) item { Button({ onMore(MoreStart(MoreKind.PAID_BACK, p)) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.paid_back)) } }
             item { Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 listOf(MoreKind.LEND, MoreKind.BORROW, MoreKind.PAID_FOR_ME).forEach { k -> OutlinedButton({ onMore(MoreStart(k, p)) }) { Text(stringResource(k.label)) } }
                 TextButton({ renaming = true }) { Text(stringResource(R.string.rename)) }
+                if (debts.isNotEmpty()) TextButton({ shareStatement(context, p.name, debts, p) }) { Text(stringResource(R.string.share_statement)) }
                 if (p.archived || p.owesMe == 0L && p.iOwe == 0L) TextButton({ vm.setPersonArchived(p.id, !p.archived) }) { Text(stringResource(if (p.archived) R.string.unarchive else R.string.archive)) }
             } }
             item { SectionTitle(stringResource(R.string.activity)) }

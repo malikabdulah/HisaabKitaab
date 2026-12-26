@@ -49,19 +49,25 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 - Activity: search, and filters by type, account, category, date and amount.
 - Categories: add, rename, archive, subcategories. Monthly budgets. Month can start on day 1–28.
 - Notion/CSV import with column choice, preview, duplicate protection and undo. CSV export. Encrypted backup and restore.
-- Bank messages pasted or shared into a review inbox. Every detection needs review. Reading them automatically from the notifications of chosen apps, or of SMS senders you add, is only in builds made from source (`assembleDebug`).
+- Home: a shop scale that weighs the month's income against spending, by category, account or shop. A number pad shows what an amount would do to the month, the budget and the daily figure before it is recorded.
+- Bank statements saved as CSV, money in and out together, checked against their own running balance and against what is already recorded. PDF and scanned statements are not supported.
+- Balances your bank reports: start an account from one, or compare it with the records at that moment. Differences are explained before an adjustment is offered.
+- Brokers: money on its way and money that arrived, dividends, charges, dated values and a monthly target, all kept apart from everyday money. "Free to invest" shows every line it takes off. The app never moves money or places orders.
+- Loans one by one: due dates, installments, repayments for one loan, writing off, a statement and a reminder you send yourself.
+- Receipt photos, shrunk and kept in the encrypted database. They are not part of backups.
+- Insights also shows a savings rate, an estimate for the month, unusual amounts, yearly cost of regular bills and price changes, and replays the month on the scale.
+- Backups are opened again after saving to prove they can be read, with a reminder when one is due.
+- Bank messages and emails pasted or shared into a review inbox, matched with what is already there. Every detection needs review. Reading them automatically from the notifications of chosen apps, or of SMS senders you add, is only in builds made from source (`assembleDebug`).
 - App lock, hidden amounts, light/dark theme, delete all.
 
 ## Not built yet
 
-- P0 details from the spec: calculator-style amounts, "Save and add another", per-row editing in import preview,
-  selective export, custom ranges in Insights, tablet and foldable layouts, notification digest.
-- P1: editing split bills, loans and refunds in place (reverse and re-add), due dates, writing off a debt, and
-  settling one bill rather than a person's running total. Funds: target dates, expected allowances, splitting one
-  payment across funds, and marking a split bill as paid from a fund.
-  Regular transfers, variable-amount history and quiet hours for reminders. Automatic confirmation by rule (needs a verified alert format), rules by event or source chosen by hand, a reminder to close the month,
-  a printable monthly summary, bank statement matching and quick-add templates are not started.
-- P2: not started.
+- Backups that make themselves. A backup needs a passphrase, and the app does not store it, so this waits for a decision on how to keep it safe.
+- PDF statements. Reading them needs a new library or Android 15.
+- Per-row editing in the import preview, selective export, custom ranges in Insights, tablet and foldable layouts, notification digest.
+- Editing split bills, loans and refunds in place (reverse and re-add). Funds: target dates, expected allowances, splitting one payment across funds, and marking a split bill as paid from a fund.
+- Regular transfers and quiet hours for reminders. Automatic confirmation by rule (needs a verified alert format), rules by event or source chosen by hand, a reminder to close the month, and a printable monthly summary.
+- A full Urdu version.
 
 ## Not verified
 
@@ -70,4 +76,4 @@ Tested on emulators running Android 8.0 (API 26) and 16 (API 36). Not tested: ph
 ## Docs
 
 [Decisions](DECISIONS.md) · [Ledger invariants](docs/ledger-invariants.md) · [Files format](docs/import-export-format.md) ·
-[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Supported alerts](SUPPORT_MATRIX.md)
+[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Supported alerts](SUPPORT_MATRIX.md) · [Alert formats](docs/alert-formats.md)
