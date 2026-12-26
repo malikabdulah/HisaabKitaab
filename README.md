@@ -75,5 +75,5 @@ Tested on emulators running Android 8.0 (API 26) and 16 (API 36). Not tested: ph
 
 ## Docs
 
-[Decisions](DECISIONS.md) · [Ledger invariants](docs/ledger-invariants.md) · [Files format](docs/import-export-format.md) ·
+[Handoff](HANDOFF.md) · [Decisions](DECISIONS.md) · [Ledger invariants](docs/ledger-invariants.md) · [Files format](docs/import-export-format.md) ·
 [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Supported alerts](SUPPORT_MATRIX.md) · [Alert formats](docs/alert-formats.md)
