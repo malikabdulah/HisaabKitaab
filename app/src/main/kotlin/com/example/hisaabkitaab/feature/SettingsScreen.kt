@@ -204,7 +204,7 @@ private fun ImportForm(vm: DataViewModel, file: CsvFile, accounts: List<AccountB
     val chosen = remember(file) { mutableStateMapOf<String?, String>() }
     val plan = remember(file, type, style, mapping) { mapping?.let { map -> style?.let { ImportPlanner.plan(file.rows, map, it, type.name) } } }
     val usable = accounts.filter { type != AddType.INCOME || it.kind.isLiquid }
-    Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(horizontal = PageSide, vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.import_as))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(type == AddType.EXPENSE, { type = AddType.EXPENSE }, { Text(stringResource(R.string.import_expenses)) })
