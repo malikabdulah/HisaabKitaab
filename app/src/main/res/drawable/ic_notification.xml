@@ -1,3 +1,5 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M5,3h14v18l-3,-2l-2,2l-2,-2l-2,2l-2,-2l-3,2zM8,7v2h8V7zM8,11v2h8v-2z" android:fillType="evenOdd" />
+    <!-- The coin and the island, simplified for the status bar. -->
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M12,2a5.500,5.500 0,0 1,5.200 7.300h-2.700a3,3 0,1 0,-5 0H6.800A5.500,5.500 0,0 1,12 2z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M6.500,11.500h11c2.500,0 4,1.600 4,4 0,3.500 -4.200,6 -9.500,6s-9.500,-2.500 -9.500,-6c0,-2.400 1.500,-4 4,-4z" />
 </vector>
