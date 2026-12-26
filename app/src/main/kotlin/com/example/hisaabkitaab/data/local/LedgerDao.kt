@@ -16,6 +16,8 @@ data class AccountBalance(
     val openedDay: Long? = null,
 )
 data class PeriodTotals(val income: Long, val spending: Long, val inflow: Long, val outflow: Long)
+/** What one entry adds to each side of the month. A refund makes [spending] negative. */
+data class EntryWeight(val id: String, val income: Long, val spending: Long, val createdAt: Long, val accountId: String?, val categoryId: String?)
 data class CategoryTotal(val categoryId: String, val name: String, val totalMinor: Long)
 data class ActivityRow(
     val id: String, val logicalEventId: String, val type: EntryType, val epochDay: Long, val title: String,
@@ -67,6 +69,18 @@ interface LedgerDao {
             WHEN rev = 0 AND liq < 0 THEN -liq WHEN rev = 1 AND liq > 0 THEN -liq ELSE 0 END), 0) AS outflow
         FROM e""")
     fun periodTotals(start: Long, end: Long): Flow<PeriodTotals>
+
+    /** The entries behind [periodTotals], one row each. Reversed entries and their reversals cancel out, so both are left out. */
+    @Query("""SELECT en.id AS id, en.createdAt AS createdAt,
+          SUM(CASE WHEN a.kind = 'INCOME' THEN -p.signedMinor ELSE 0 END) AS income,
+          SUM(CASE WHEN a.kind = 'EXPENSE' THEN p.signedMinor ELSE 0 END) AS spending,
+          MAX(CASE WHEN a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') THEN a.id END) AS accountId,
+          MAX(p.categoryId) AS categoryId
+        FROM entry en JOIN posting p ON p.entryId = en.id JOIN account a ON a.id = p.accountId
+        WHERE en.epochDay >= :start AND en.epochDay < :end
+          AND en.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = en.id)
+        GROUP BY en.id HAVING income != 0 OR spending != 0""")
+    fun weights(start: Long, end: Long): Flow<List<EntryWeight>>
 
     @Query("""SELECT c.id AS categoryId, c.name AS name, SUM(p.signedMinor) AS totalMinor
         FROM posting p JOIN entry en ON en.id = p.entryId JOIN account a ON a.id = p.accountId

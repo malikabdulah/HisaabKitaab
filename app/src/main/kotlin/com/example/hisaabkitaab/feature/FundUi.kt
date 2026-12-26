@@ -28,7 +28,8 @@ import java.time.LocalDate
 import java.util.UUID
 
 data class PlanView(val inputs: PlanInputs, val plan: SpendingPlan, val lastDay: Long, val setting: PlanSettingEntity, val dateExpired: Boolean, val payables: Long)
-data class AddPreset(val type: AddType, val fundId: String?, val due: DueItem? = null)
+/** What to open the form with. Every field is only a starting value the user can change. */
+data class AddPreset(val type: AddType, val fundId: String?, val due: DueItem? = null, val amountMinor: Long? = null, val accountId: String? = null, val categoryId: String? = null)
 private enum class FundAction { ADD, TAKE, MOVE }
 
 private fun fundError(r: FundResult) = when (r) {
@@ -145,19 +146,6 @@ private fun FundAmountDialog(vm: LedgerViewModel, f: FundBalance, act: FundActio
                 error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             }
         })
-}
-
-@Composable
-fun PlanCard(p: PlanView, onClick: () -> Unit) = Card(onClick, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) {
-    Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-        // The daily figure is on the balance card, beside the day of the month.
-        Text(stringResource(R.string.available_to_spend), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(money(p.plan.available), style = MaterialTheme.typography.titleLarge.merge(Tabular), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-        if (p.plan.shortfall > 0) Text(stringResource(R.string.shortfall, money(p.plan.shortfall)), color = MaterialTheme.colorScheme.error)
-        if (p.plan.limitedByBudget) Text(stringResource(R.string.per_day_budget), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(pluralStringResource(R.plurals.days_left, p.plan.days, p.plan.days, shortDate(p.lastDay)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(R.string.see_calculation), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-    }
 }
 
 @Composable

@@ -8,53 +8,74 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.hisaabkitaab.R
 
 private val Light = lightColorScheme(
-    primary = Color(0xFF0B5CB8), onPrimary = Color.White, primaryContainer = Color(0xFFC1E1FF), onPrimaryContainer = Color(0xFF091734),
-    secondary = Color(0xFFA8432F), onSecondary = Color.White, secondaryContainer = Color(0xFFD3E9FF), onSecondaryContainer = Color(0xFF091734),
-    background = Color(0xFFEEF6FF), onBackground = Color(0xFF091734), surface = Color(0xFFEEF6FF), onSurface = Color(0xFF091734),
-    surfaceVariant = Color(0xFFDFEBF8), onSurfaceVariant = Color(0xFF4A5A74), surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFE6F0FB), surfaceContainerHigh = Color(0xFFE6F0FB), surfaceContainerHighest = Color(0xFFDFEBF8),
-    error = Color(0xFFA63E3D), onError = Color.White, outline = Color(0xFF6B7B93), outlineVariant = Color(0xFFC9D9EA),
-    inverseSurface = Color(0xFF1B2A48), inverseOnSurface = Color(0xFFEEF6FF), inversePrimary = Color(0xFF9CCBFF),
-    tertiary = Color(0xFF8A5A1C), onTertiary = Color.White, tertiaryContainer = Color(0xFFF6E3CB), onTertiaryContainer = Color(0xFF2E1B02),
+    primary = Color(0xFF17684E), onPrimary = Color.White, primaryContainer = Color(0xFFD5EBE0), onPrimaryContainer = Color(0xFF073526),
+    secondary = Color(0xFF85540E), onSecondary = Color.White, secondaryContainer = Color(0xFFDCE8E1), onSecondaryContainer = Color(0xFF16221C),
+    background = Color(0xFFEDF2EF), onBackground = Color(0xFF16221C), surface = Color(0xFFEDF2EF), onSurface = Color(0xFF16221C),
+    surfaceVariant = Color(0xFFE2EAE5), onSurfaceVariant = Color(0xFF51605A), surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFE6EDE9), surfaceContainerHigh = Color(0xFFE6EDE9), surfaceContainerHighest = Color(0xFFDFE8E3),
+    error = Color(0xFFA33B39), onError = Color.White, outline = Color(0xFF6F8279), outlineVariant = Color(0xFFCAD6CF),
+    inverseSurface = Color(0xFF16221C), inverseOnSurface = Color.White, inversePrimary = Color(0xFF8FE0BE),
+    tertiary = Color(0xFF85540E), onTertiary = Color.White, tertiaryContainer = Color(0xFFF3E4CC), onTertiaryContainer = Color(0xFF2E1B02),
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFFBEE976), onPrimary = Color(0xFF06181B), primaryContainer = Color(0xFF104147), onPrimaryContainer = Color(0xFFDDF5F0),
-    secondary = Color(0xFFFF91B9), onSecondary = Color(0xFF06181B), secondaryContainer = Color(0xFF104147), onSecondaryContainer = Color(0xFFDDF5F0),
-    background = Color(0xFF06181B), onBackground = Color(0xFFEAF5F4), surface = Color(0xFF06181B), onSurface = Color(0xFFEAF5F4),
-    surfaceVariant = Color(0xFF173039), onSurfaceVariant = Color(0xFFA3BABD), surfaceContainerLowest = Color(0xFF0E242C),
-    surfaceContainerLow = Color(0xFF0E242C), surfaceContainer = Color(0xFF173039), surfaceContainerHigh = Color(0xFF173039), surfaceContainerHighest = Color(0xFF173039),
-    error = Color(0xFFFFB4AC), onError = Color(0xFF5F1415), outline = Color(0xFF7D979A), outlineVariant = Color(0xFF2C474E),
-    inverseSurface = Color(0xFFDCE9E8), inverseOnSurface = Color(0xFF06181B), inversePrimary = Color(0xFF0B5CB8),
-    tertiary = Color(0xFFE9BE86), onTertiary = Color(0xFF472A03), tertiaryContainer = Color(0xFF624010), onTertiaryContainer = Color(0xFFF6E3CB),
+    primary = Color(0xFF7FD6B2), onPrimary = Color(0xFF08241A), primaryContainer = Color(0xFF1D4A39), onPrimaryContainer = Color(0xFFD5EBE0),
+    secondary = Color(0xFFE6B160), onSecondary = Color(0xFF2E1B02), secondaryContainer = Color(0xFF263A30), onSecondaryContainer = Color(0xFFEDF4F0),
+    background = Color(0xFF0E1713), onBackground = Color(0xFFEDF4F0), surface = Color(0xFF0E1713), onSurface = Color(0xFFEDF4F0),
+    surfaceVariant = Color(0xFF22332A), onSurfaceVariant = Color(0xFFA5B6AD), surfaceContainerLowest = Color(0xFF1A2922),
+    surfaceContainerLow = Color(0xFF1A2922), surfaceContainer = Color(0xFF22332A), surfaceContainerHigh = Color(0xFF22332A), surfaceContainerHighest = Color(0xFF22332A),
+    error = Color(0xFFFFB1AA), onError = Color(0xFF5F1415), outline = Color(0xFF7F958A), outlineVariant = Color(0xFF33473C),
+    inverseSurface = Color(0xFF263A30), inverseOnSurface = Color.White, inversePrimary = Color(0xFF8FE0BE),
+    tertiary = Color(0xFFE6B160), onTertiary = Color(0xFF2E1B02), tertiaryContainer = Color(0xFF4A3612), onTertiaryContainer = Color(0xFFF6E3CB),
 )
 
-/** Colours with one job each on the balance card, the shapes under it and the entry icons. Text pairs are at least 4.5:1. */
+/** Colours with one job each: the scale, the counter it stands on, and the bar that grows. Text pairs are at least 4.5:1. */
 @Immutable
 data class AccentColors(
-    val cardStart: Color, val cardEnd: Color, val onCard: Color, val wave: Color,
-    val spend: Color, val spendIcon: Color, val earn: Color, val onButton: Color,
-    val shapeOne: Color, val shapeTwo: Color, val iconOne: Color, val iconTwo: Color, val onAccent: Color,
+    /** Behind the scale, and the paper under it. */
+    val air: Color, val counter: Color, val tint: Color,
+    val iron: Color, val thread: Color, val income: Color, val incomeAlt: Color, val spending: Color, val spendingAlt: Color,
+    val bar: Color, val barButton: Color, val barSoft: Color,
+    val moneyIn: Color, val moneyMoved: Color, val moneyOut: Color, val onMoney: Color,
 )
+/** On the bar in both themes. */
+object OnBar { val ink = Color(0xFF16221C); val go = Color(0xFF7FD6B2); val onGo = Color(0xFF08241A); val warn = Color(0xFFFFC2BC); val link = Color(0xFF8FE0BE) }
+
 private val LightAccents = AccentColors(
-    cardStart = Color(0xFF0A62CD), cardEnd = Color(0xFF0A6A87), onCard = Color.White, wave = Color(0xFFFCDD68),
-    spend = Color(0xFFFCDD68), spendIcon = Color(0xFF1661B5), earn = Color.White, onButton = Color(0xFF091734),
-    shapeOne = Color(0xFFFB9E8E), shapeTwo = Color(0xFFFED848), iconOne = Color(0xFFFED3C6), iconTwo = Color(0xFFFFF2B0), onAccent = Color(0xFF091734),
+    air = Color(0xFFDCE8E1), counter = Color.White, tint = Color(0xFFEDF2EF),
+    iron = Color(0xFF16221C), thread = Color(0xFF6F8279), income = Color(0xFF17684E), incomeAlt = Color(0xFF2A7F63), spending = Color(0xFF9A6614), spendingAlt = Color(0xFFA87420),
+    bar = Color(0xFF16221C), barButton = Color(0xFF3B4A42), barSoft = Color(0xFFB9C8C0),
+    moneyIn = Color(0xFFCFE6DA), moneyMoved = Color(0xFFDDE5E0), moneyOut = Color(0xFFF3E4CC), onMoney = Color(0xFF16221C),
 )
 private val DarkAccents = AccentColors(
-    cardStart = Color(0xFF0E7F6B), cardEnd = Color(0xFF2E4FC4), onCard = Color.White, wave = Color(0xFFCFF481),
-    spend = Color(0xFFCFF481), spendIcon = Color(0xFF077A63), earn = Color.White, onButton = Color(0xFF06181B),
-    shapeOne = Color(0xFFBEE976), shapeTwo = Color(0xFFFF91B9), iconOne = Color(0xFFBEE976), iconTwo = Color(0xFFFF91B9), onAccent = Color(0xFF06181B),
+    air = Color(0xFF16241D), counter = Color(0xFF0E1713), tint = Color(0xFF1A2922),
+    iron = Color(0xFFDCE7E1), thread = Color(0xFF7F958A), income = Color(0xFF4FB58F), incomeAlt = Color(0xFF6CC9A6), spending = Color(0xFFD79A3C), spendingAlt = Color(0xFFE6B160),
+    bar = Color(0xFF263A30), barButton = Color(0xFF3A5346), barSoft = Color(0xFFB9C8C0),
+    moneyIn = Color(0xFF1D4A39), moneyMoved = Color(0xFF263A30), moneyOut = Color(0xFF4A3612), onMoney = Color(0xFFEDF4F0),
 )
 val LocalAccents = staticCompositionLocalOf { LightAccents }
+
+private val Anek = FontFamily(Font(R.font.anek_regular), Font(R.font.anek_medium, FontWeight.Medium), Font(R.font.anek_semibold, FontWeight.SemiBold), Font(R.font.anek_bold, FontWeight.Bold))
+private val Type = Typography().run {
+    fun TextStyle.anek() = copy(fontFamily = Anek, letterSpacing = 0.sp) // The default spacing is tuned for Roboto.
+    Typography(displayLarge.anek(), displayMedium.anek(), displaySmall.anek(), headlineLarge.anek(), headlineMedium.anek(), headlineSmall.anek(), titleLarge.anek(), titleMedium.anek(), titleSmall.anek(),
+        bodyLarge.anek(), bodyMedium.anek(), bodySmall.anek(), labelLarge.anek(), labelMedium.anek(), labelSmall.anek())
+}
 
 @Composable
 fun HisaabTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) = CompositionLocalProvider(LocalAccents provides if (dark) DarkAccents else LightAccents) {
     MaterialTheme(
         colorScheme = if (dark) Dark else Light,
         shapes = Shapes(medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(24.dp)),
+        typography = Type,
         content = content,
     )
 }

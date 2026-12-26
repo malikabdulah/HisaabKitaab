@@ -27,7 +27,6 @@
     <string name="recorded_balance">Recorded balance</string>
     <string name="card_owed">%1$s owed on cards</string>
     <string name="personal_spending">Personal spending</string>
-    <string name="balance_note">Based on recorded transactions, not a live bank balance.</string>
     <string name="recent_activity">Recent activity</string>
     <string name="no_accounts">Add an account to start recording your money.</string>
     <string name="no_activity">No transactions yet.</string>
@@ -218,7 +217,6 @@
     <string name="not_now">Not now</string>
     <string name="capture_disclosure">Android notification access can expose notifications from other apps. We process only alerts from the apps and SMS senders you choose, on your device, discard unrelated content, and never upload message text. Capture can miss alerts, so check your balances from time to time.</string>
     <plurals name="pending_review"><item quantity="one">%1$d transaction to review</item><item quantity="other">%1$d transactions to review</item></plurals>
-    <plurals name="waiting_review"><item quantity="one">transaction to review</item><item quantity="other">transactions to review</item></plurals>
     <string name="err_csv_empty">That file has no rows to import.</string>
     <string name="hidden_amount">Rs. ••••</string>
     <string name="show_amounts">Show amounts</string>
@@ -368,8 +366,6 @@
     <string name="available_to_spend">Available to spend</string>
     <string name="per_day">Per day</string>
     <string name="shortfall">%1$s short of what is set aside or owed.</string>
-    <string name="per_day_value">Per day %1$s</string>
-    <string name="day_of">Day %1$d of %2$d</string>
     <string name="see_calculation">See calculation</string>
     <string name="plan_funds">Set aside in your funds</string>
     <string name="plan_held">Held for others</string>
@@ -503,4 +499,38 @@
     <string name="shortcut_income">Add income</string>
     <plurals name="event_entries"><item quantity="one">%1$d transaction</item><item quantity="other">%1$d transactions</item></plurals>
     <plurals name="bills_open"><item quantity="one">%1$d bill not recorded</item><item quantity="other">%1$d bills not recorded</item></plurals>
+
+    <!-- Home: the scale -->
+    <string name="ahead_now">%1$s ahead this month</string>
+    <string name="ahead_in">%1$s ahead in %2$s</string>
+    <string name="over_now">%1$s overspent this month</string>
+    <string name="over_in">%1$s overspent in %2$s</string>
+    <string name="leaves_ahead">This leaves you %1$s ahead</string>
+    <string name="leaves_over">This leaves you %1$s overspent</string>
+    <string name="even">Income and spending are even</string>
+    <string name="scale_empty">Nothing on the scale yet</string>
+    <string name="amounts_hidden">Amounts are hidden</string>
+    <string name="scale_says">Scale. Income %1$s, personal spending %2$s.</string>
+    <string name="income_now">Income this month</string>
+    <string name="income_in">Income in %1$s</string>
+    <string name="spending_now">Spending this month</string>
+    <string name="spending_in">Spending in %1$s</string>
+    <string name="no_income_yet">No income yet.</string>
+    <string name="no_spending_yet">No spending yet.</string>
+    <string name="show_all">Show all</string>
+    <plurals name="to_review"><item quantity="one">%1$d transaction to review</item><item quantity="other">%1$d transactions to review</item></plurals>
+    <string name="edit_amount">Edit amount</string>
+    <string name="plain_name">%1$s</string>
+    <string name="details">Details</string>
+    <string name="from_account_name">from %1$s</string>
+    <string name="into_account">into %1$s</string>
+
+    <!-- The bar that grows into the Add menu and the number pad -->
+    <string name="close_menu">Close menu</string>
+    <string name="lend_or_borrow">Lend or borrow</string>
+    <string name="more_details">More details</string>
+    <string name="delete_digit">Delete last digit</string>
+    <string name="edit_named">Edit %1$s</string>
+    <string name="below_zero">Below zero in %1$s</string>
+    <string name="amount_added">%1$s added, %2$s</string>
 </resources>

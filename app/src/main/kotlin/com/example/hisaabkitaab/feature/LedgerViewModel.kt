@@ -64,6 +64,8 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     // A month whose last transaction was removed is no longer there to look at.
     init { viewModelScope.launch { months.collect { if (period.value !in it) period.value = Period.monthly(today.value, prefs.startDay.value) } } }
 
+    fun showToday() { period.value = Period.monthly(LocalDate.now(), prefs.startDay.value) }
+
     /** Called when the app comes back, so one left open overnight does not stay in last month. */
     fun refreshToday(now: LocalDate = LocalDate.now()) {
         if (now == today.value) return
@@ -75,6 +77,12 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
         val s = p.start.toEpochDay(); val e = p.endExclusive.toEpochDay()
         combine(dao.balances(), dao.periodTotals(s, e), dao.spendingByCategory(s, e), if (LocalDate.now() in p) dao.activity("", 6) else dao.activity("", 6, from = s, to = e - 1)) { a, t, c, r -> Overview(p, a, t, c, r) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** What stands on the scale: every entry that counts towards the month on screen, with the month it belongs to. */
+    val weights: StateFlow<Pair<Period, List<EntryWeight>>?> = period.flatMapLatest { p -> dao.weights(p.start.toEpochDay(), p.endExclusive.toEpochDay()).map { p to it } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** The entries that can add to one side of [p]. Transfers are included because their fees are spending. */
+    fun sideActivity(p: Period) = dao.activity("", 2_000, from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1)
 
     /** Up to six months, starting no earlier than the first record: up to now when that includes the month on screen, otherwise up to that month. */
     val trend: StateFlow<List<MonthBar>> = combine(period, prefs.startDay, months) { p, first, all -> Triple(p, first, all) }.flatMapLatest { (p, first, all) ->
@@ -276,6 +284,13 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
                 else -> repo.post(command, details, f.key)
             }.also { if (it is CommandResult.Success) f.learn.forEach { r -> learn(r) } }
         })
+    }
+
+    /** Changes only the amount. Everything else about the entry is carried over as it is. */
+    fun changeAmount(id: String, minor: Long, key: String, funds: List<FundBalance>, links: Map<String, String>, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        val e = repo.editable(id) ?: return@launch done(CommandResult.NotFound)
+        save(AddForm(e.type, minor, e.accountId, e.toAccountId, e.categoryId, e.title, LocalDate.ofEpochDay(e.epochDay), key, notes = e.notes, feeMinor = e.feeMinor, feeCategoryId = e.feeCategoryId, editingId = e.id,
+            fund = funds.find { it.id == e.fundId }, eventLink = EventLink(links[e.logicalEventId]).takeIf { e.type == AddType.EXPENSE }), done)
     }
 
     fun reverse(entryId: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard { repo.reverse(entryId) }) }

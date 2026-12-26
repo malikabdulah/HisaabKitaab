@@ -51,7 +51,7 @@ class PracticalUseTest : ScreenTest() {
         openAdd("Expense"); type("Amount", "4321"); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4")
         wait("Discard this entry?"); tap("Keep editing"); gone("Discard this entry?"); wait("4321"); field("Amount").assertIsDisplayed()
         shell("input keyevent 4"); wait("Discard this entry?"); tap("Discard"); gone("Title (optional)")
-        tap("Add"); wait("Title (optional)"); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4"); gone("Title (optional)") // Nothing typed, nothing asked.
+        openForm(); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4"); gone("Title (optional)") // Nothing typed, nothing asked.
     }
     @Test fun reversingAsksFirst() {
         spend("Tea", LocalDate.now()); tab("Activity"); tap("Tea"); tap("Reverse"); tap("Cancel"); assertEquals(9_990_000, balance("Bank")); wait("Tea")

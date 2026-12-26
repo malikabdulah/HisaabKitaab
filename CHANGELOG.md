@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- Home: a new balance card shows how far through the month you are and what you can spend per day, with buttons to add an expense or income straight away. Things waiting for your review sit just below it. Everything that was on Home is still there.
-- New colours in the whole app: blue in light mode, green in dark mode.
+- Home: a shop scale weighs this month's income against your spending. It moves when you add, change or reverse something, and a sentence under the balance says how far ahead or overspent you are. Hidden amounts leave it level and empty.
+- Tap Income or Personal spending, or a pan, to list what is on it, heaviest first. A shared bill counts only your share. Tap an entry to change its amount, reverse it or see its details.
+- The + in the navigation bar opens into a menu. Expense and Income turn it into a number pad, and the scale shows the result while you type. Nothing is recorded until you tap Add, and Undo takes it back. "More details" opens the full form.
+- New green colours in the whole app, and the Anek Latin typeface, which is bundled so the app still needs no internet.
 - Recent transactions say "Today" and "Yesterday".
 - New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
 

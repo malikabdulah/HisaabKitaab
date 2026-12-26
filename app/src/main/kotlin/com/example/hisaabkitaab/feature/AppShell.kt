@@ -1,7 +1,9 @@
 package com.example.hisaabkitaab.feature
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -12,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -20,7 +23,12 @@ import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.app.AppLock
 import com.example.hisaabkitaab.app.UiPrefs
 import com.example.hisaabkitaab.data.repository.EditableEntry
+import com.example.hisaabkitaab.core.money.Money
+import com.example.hisaabkitaab.core.money.formatPkr
 import com.example.hisaabkitaab.data.local.ActivityRow
+import com.example.hisaabkitaab.data.local.CategoryDirection
+import com.example.hisaabkitaab.data.repository.AddType
+import com.example.hisaabkitaab.domain.scale.Tarazu
 import com.example.hisaabkitaab.data.local.BudgetProgress
 import com.example.hisaabkitaab.data.local.DueItem
 import com.example.hisaabkitaab.data.local.EVENT_TYPES
@@ -74,12 +82,23 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     val context = LocalContext.current
     var budgetEditor by remember { mutableStateOf<Pair<Boolean, BudgetProgress?>>(false to null) }
     var selected by remember { mutableStateOf<ActivityRow?>(null) }
+    var undoing by remember { mutableStateOf<ActivityRow?>(null) }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val res = LocalResources.current
     val accounts = overview?.accounts?.filter { !it.archived }.orEmpty()
-    val add = { if (accounts.isEmpty()) addingAccount = true else adding = true }
-    androidx.activity.compose.BackHandler(reviewing || tab != Tab.HOME) { if (reviewing) reviewing = false else tab = Tab.HOME }
+    fun saved(id: String, message: String = res.getString(R.string.saved)) {
+        scope.launch {
+            if (snack.say(message, res.getString(R.string.undo), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed)
+                vm.reverse(id) { r -> scope.launch { snack.say(res.getString(reverseText(r))) } }
+        }
+    }
+    var bar by rememberSaveable { mutableStateOf(BarMode.NAV) }
+    val pad = rememberSaveable(saver = Pad.Saver) { Pad() }
+    val scale = remember { Tarazu() } // Kept here, so coming back to Home finds it at rest rather than filling up again.
+    val homeList = rememberLazyListState()
+    val add = { if (accounts.isEmpty()) addingAccount = true else bar = BarMode.MENU }
+    androidx.activity.compose.BackHandler(bar == BarMode.NAV && (reviewing || tab != Tab.HOME)) { if (reviewing) reviewing = false else tab = Tab.HOME }
 
     var editing by remember { mutableStateOf<EditableEntry?>(null) }
     var accountId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -136,33 +155,76 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     } else if (opened != null) {
         AccountScreen(vm, opened, drafts?.size ?: 0, snack, { accountId = null }) { selected = it }
     } else {
-        Scaffold(
-            topBar = { TopAppBar({ Text(stringResource(if (reviewing) R.string.review_inbox else if (tab == Tab.HOME) R.string.app_name else tab.label), Modifier.semantics { heading() }) }, actions = {
-                IconButton({ reviewing = true }) { BadgedBox({ if (!drafts.isNullOrEmpty()) CompactText { Badge { Text("${drafts?.size}") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
-                IconButton({ settings = true }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
-            }) },
-            snackbarHost = { SnackbarHost(snack) },
-            bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
-                    @Composable fun item(t: Tab, icon: androidx.compose.ui.graphics.vector.ImageVector) = this@NavigationBar.run {
-                        NavigationBarItem(tab == t && !reviewing, { tab = t; reviewing = false }, { Icon(icon, null) }, label = { BarLabel(t.label) }, colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.primary)) }
-                    item(Tab.HOME, Icons.Outlined.Home); item(Tab.ACTIVITY, Icons.AutoMirrored.Outlined.ReceiptLong)
-                    NavigationBarItem(false, { add() }, { Icon(Icons.Outlined.AddCircle, null, tint = MaterialTheme.colorScheme.primary) }, label = { BarLabel(R.string.add) })
-                    item(Tab.WALLETS, Icons.Outlined.AccountBalanceWallet); item(Tab.INSIGHTS, Icons.Outlined.Insights)
-                }
-            },
-        ) { inner ->
-            Box(Modifier.padding(inner)) {
-                if (reviewing) ReviewScreen(drafts.orEmpty(), rules, categories, people, { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) }, due, { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } }, { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; adding = true } },
-                    { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { paste = "" })
-                else when (tab) {
-                    Tab.HOME -> HomeScreen(vm, overview, { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY }, toReview, { toReview?.let { vm.period.value = it; closing = true } }, budgets, drafts?.size ?: 0, plan, { planning = true }, due, { regular = true }, { prefs.setHideAmounts(!prefs.hideAmounts.value) }, people, { tab = Tab.WALLETS }, { reviewing = true },
-                        { t -> if (accounts.isEmpty()) addingAccount = true else { preset = AddPreset(t, null); draftId = null; adding = true } }, { add() }, { addingAccount = true }) { selected = it }
-                    Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories) { selected = it }
-                    Tab.WALLETS -> WalletsScreen(overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
-                    Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
+        val home = tab == Tab.HOME && !reviewing
+        val hiding = LocalHideAmounts.current
+        val hiddenText = stringResource(R.string.hidden_amount)
+        // The number pad belongs to the scale, so it always opens over Home and this month.
+        val openPad = { reviewing = false; tab = Tab.HOME; vm.showToday(); bar = BarMode.PAD; scope.launch { homeList.animateScrollToItem(0) }; Unit }
+        Box(Modifier.fillMaxSize()) {
+            Scaffold(
+                // What is behind the open menu cannot be used, so screen readers skip it too. Behind the number pad it stays, because the verdict is read out as the amount changes.
+                modifier = if (bar != BarMode.MENU) Modifier else Modifier.clearAndSetSemantics { },
+                topBar = { if (!home) TopAppBar({ Text(stringResource(if (reviewing) R.string.review_inbox else tab.label), Modifier.semantics { heading() }) }, actions = {
+                    IconButton({ reviewing = true }) { BadgedBox({ if (!drafts.isNullOrEmpty()) CompactText { Badge { Text("${drafts?.size}") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
+                    IconButton({ settings = true }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+                }) },
+                snackbarHost = { SnackbarHost(snack) { Snackbar(it, shape = RoundedCornerShape(16.dp)) } },
+                bottomBar = { BarSpace() },
+            ) { inner ->
+                if (home) HomeScreen(vm, overview, scale, pad, bar == BarMode.PAD, homeList, inner.calculateBottomPadding(), budgets, drafts?.size ?: 0, plan, due, people, toReview, HomeActions(
+                    hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settings = true }, plan = { planning = true }, regular = { regular = true }, people = { tab = Tab.WALLETS },
+                    reviewMonth = { toReview?.let { vm.period.value = it; closing = true } },
+                    seeAll = { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY },
+                    addAccount = { addingAccount = true }, open = { selected = it }, reverse = { undoing = it },
+                    editAmount = { e, title -> pad.edit(e, title); bar = BarMode.PAD; scope.launch { homeList.animateScrollToItem(0) } },
+                ))
+                else Box(Modifier.padding(inner)) {
+                    if (reviewing) ReviewScreen(drafts.orEmpty(), rules, categories, people, { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) }, due, { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } }, { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; adding = true } },
+                        { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { paste = "" })
+                    else when (tab) {
+                        Tab.HOME -> Unit
+                        Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories) { selected = it }
+                        Tab.WALLETS -> WalletsScreen(overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
+                        Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
+                    }
                 }
             }
+            val weights by vm.weights.collectAsStateWithLifecycle()
+            AddBar(bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, add, { bar = BarMode.NAV }, accounts, categories,
+                onType = { t ->
+                    if (t == AddType.TRANSFER) { bar = BarMode.NAV; preset = AddPreset(t, null); draftId = null; adding = true }
+                    else {
+                        // Starts from the account and category used last for this side. Both are on screen and one tap to change.
+                        val last = weights?.second.orEmpty().sortedByDescending { it.createdAt }.filter { if (t == AddType.INCOME) it.income > 0 else it.spending > 0 }
+                        val direction = if (t == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE
+                        val fits = accounts.filter { t != AddType.INCOME || it.kind.isLiquid }
+                        if (fits.isEmpty()) { bar = BarMode.NAV; addingAccount = true }
+                        else {
+                            pad.start(t, last.firstNotNullOfOrNull { w -> w.accountId?.takeIf { id -> fits.any { it.id == id } } } ?: fits.first().id,
+                                last.firstNotNullOfOrNull { w -> w.categoryId?.takeIf { id -> categories.any { it.id == id && it.direction == direction } } } ?: categories.firstOrNull { it.direction == direction }?.id)
+                            openPad()
+                        }
+                    }
+                },
+                onMore = { k -> bar = BarMode.NAV; openMore(MoreStart(k)) },
+                onDetails = { preset = AddPreset(pad.type, null, amountMinor = pad.minor.takeIf { it > 0 }, accountId = pad.accountId, categoryId = pad.categoryId); draftId = null; bar = BarMode.NAV; adding = true },
+                onSave = {
+                    val typed = pad.parsed; val account = pad.accountId; val category = pad.categoryId; val editingId = pad.editing
+                    if (typed is Money.ParseResult.Invalid) pad.error = if (pad.text.all { it == '0' || it == '.' }) R.string.err_amount_empty else amountError(typed.reason)
+                    else if (typed is Money.ParseResult.Ok && !pad.saving) {
+                        pad.saving = true; pad.error = null
+                        val name = categories.find { it.id == category }?.name.orEmpty(); val title = pad.title
+                        val amount = if (hiding) hiddenText else formatPkr(typed.minor)
+                        val done: (CommandResult) -> Unit = { r ->
+                            if (r is CommandResult.Success) {
+                                pad.savedId = r.entryId; pad.saving = false; bar = BarMode.NAV
+                                if (editingId == null) saved(r.entryId, res.getString(R.string.amount_added, name, amount)) else scope.launch { snack.say(res.getString(R.string.updated)) }
+                            } else { pad.saving = false; pad.error = failure(r) }
+                        }
+                        if (editingId == null) vm.save(AddForm(pad.type, typed.minor, account.orEmpty(), null, category, "", java.time.LocalDate.now(), pad.key), done)
+                        else vm.changeAmount(editingId, typed.minor, pad.key, funds, eventLinks, done)
+                    }
+                })
         }
     }
     paste?.let { initial ->
@@ -172,12 +234,6 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
         }
     }
     val draft = draftId?.let { id -> drafts?.find { it.id == id } }
-    val saved = { id: String ->
-        scope.launch {
-            if (snack.say(res.getString(R.string.saved), res.getString(R.string.undo), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed)
-                vm.reverse(id) { r -> scope.launch { snack.say(res.getString(reverseText(r))) } }
-        }
-    }
     if (adding && (draftId == null || draft != null)) AddSheet(vm, accounts, categories, draft, null, funds, preset, rules, events, null, { k -> more = MoreStart(k, draft = draft); adding = false; draftId = null; preset = null }, { adding = false; draftId = null; preset = null }) { id ->
         draftId?.let { ReviewNotifier.cancel(context, it) }
         adding = false; draftId = null; preset = null
@@ -222,10 +278,22 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 if (detail?.second == true) Text(stringResource(R.string.reconciled_warning), color = MaterialTheme.colorScheme.error)
             }
         })
-        if (reversing) AlertDialog({ reversing = false }, { TextButton({ vm.reverse(r.id) { x -> scope.launch { snack.say(res.getString(reverseText(x))) } }; selected = null }) { Text(stringResource(R.string.reverse)) } },
-            dismissButton = { TextButton({ reversing = false }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.reverse_title)) }, text = { Text(stringResource(R.string.reverse_help)) })
+        if (reversing) ReverseDialog({ reversing = false }) { vm.reverse(r.id) { x -> scope.launch { snack.say(res.getString(reverseText(x))) } }; selected = null }
+    }
+    undoing?.let { r ->
+        val checked by produceState(false, r.id) { value = vm.touchesReconciled(r.id) }
+        ReverseDialog({ undoing = null }, checked) { vm.reverse(r.id) { x -> scope.launch { snack.say(res.getString(reverseText(x))) } }; undoing = null }
     }
 }
+
+@Composable
+private fun ReverseDialog(onCancel: () -> Unit, reconciled: Boolean = false, onReverse: () -> Unit) = AlertDialog(onCancel, { TextButton(onReverse) { Text(stringResource(R.string.reverse)) } },
+    dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.reverse_title)) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.reverse_help))
+            if (reconciled) Text(stringResource(R.string.reconciled_warning), color = MaterialTheme.colorScheme.error)
+        }
+    })
 
 /** Shows a message now. Without this it would wait behind an earlier one, which with Undo lasts ten seconds. */
 private suspend fun SnackbarHostState.say(message: String, action: String? = null, duration: SnackbarDuration = SnackbarDuration.Short): SnackbarResult {
@@ -237,13 +305,10 @@ private fun reverseText(r: CommandResult) = when (r) { is CommandResult.Success 
 
 /** Fixed-height bars cannot grow, so their text stops at 1.3x; screen content still scales fully. */
 @Composable
-private fun CompactText(content: @Composable () -> Unit) {
+internal fun CompactText(content: @Composable () -> Unit) {
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.3f)), content = content)
 }
-
-@Composable
-private fun BarLabel(text: Int) = CompactText { Text(stringResource(text), maxLines = 1, softWrap = false) }
 
 @Composable
 private fun Onboarding(vm: LedgerViewModel, done: () -> Unit) {
