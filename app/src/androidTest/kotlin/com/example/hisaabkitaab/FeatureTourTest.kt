@@ -90,7 +90,7 @@ class FeatureTourTest : ScreenTest() {
             services.funds.create("Trip", FundKind.PERSONAL, 100_000); services.db.data().setBudget(BudgetEntity(BudgetEntity.OVERALL, 500_000, 1)) }
         app.ui.setHideAmounts(true); wait("••••")
         fun clean(where: String) { ui.waitForIdle(); val shown = ui.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes().flatMap { n ->
-            n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { Regex("Rs\\. ?\\d").containsMatchIn(it) }; assertEquals(where, emptyList<String>(), shown) }
+            n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { Regex("Rs\\. ?\\d|\\d,\\d{3}").containsMatchIn(it) }; assertEquals(where, emptyList<String>(), shown) }
         clean("Home"); for (t in listOf("Activity", "Wallets", "Insights")) { tab(t); clean(t) }
         tab("Wallets"); reveal("Ali"); tap("Ali"); clean("Person"); tap("Paid back to me"); wait("Received in"); clean("Paid back to me"); close(); open(); app.ui.setHideAmounts(true)
         post(EntryCommand.Expense(account("Bank"), 77_700, "food"), "Secret"); openMore("Refund"); wait("Received in"); ui.onNode(hasText("Which expense?") and hasClickAction()).performScrollTo().performClick(); wait("Secret"); clean("Refund list")

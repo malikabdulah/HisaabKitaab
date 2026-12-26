@@ -499,4 +499,26 @@
     <string name="shortcut_income">Add income</string>
     <plurals name="event_entries"><item quantity="one">%1$d transaction</item><item quantity="other">%1$d transactions</item></plurals>
     <plurals name="bills_open"><item quantity="one">%1$d bill not recorded</item><item quantity="other">%1$d bills not recorded</item></plurals>
+    <string name="balance">Balance</string>
+    <string name="recent">Recent</string>
+    <string name="choose_month">Choose a month</string>
+    <string name="day_of">Day %1$d of %2$d</string>
+    <string name="a_day_left">%1$s a day left</string>
+    <string name="short_by">Short by %1$s</string>
+    <string name="earned_x">Earned %1$s</string>
+    <string name="spent_x">Spent %1$s</string>
+    <string name="this_month_totals">%1$s so far</string>
+    <string name="month_totals">%1$s in total</string>
+    <plurals name="accounts"><item quantity="one">%1$d account</item><item quantity="other">%1$d accounts</item></plurals>
+    <string name="shown">Shown</string>
+    <string name="not_shown">Not shown</string>
+    <string name="month_short">Month</string>
+    <string name="split_short">Split</string>
+    <string name="lend_short">Lend</string>
+    <string name="bills_short">Bills</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="a_to_b">%1$s to %2$s</string>
+    <string name="paid_by_x">paid by %1$s</string>
 </resources>

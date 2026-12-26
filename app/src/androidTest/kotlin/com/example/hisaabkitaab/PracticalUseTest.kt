@@ -23,22 +23,27 @@ class PracticalUseTest : ScreenTest() {
         val bank = services.ledger.account(services.db.ledger().balances().first().single { it.name == "Bank" }.id)!!
         (services.ledger.post(EntryCommand.Expense(bank, amount, "food"), EntryDetails(day, title), "p:$title") as CommandResult.Success).entryId
     }
+    /** Home names the year only when it is not this one. */
+    private fun name(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern(if (d.year == LocalDate.now().year) "MMMM" else "MMMM yyyy"))
+    private fun chooser(d: LocalDate) = hasText(name(d)) and hasClickAction() and !hasAnyAncestor(isPopup())
+    private fun choices(from: LocalDate): List<String> { ui.waitUntilAtLeastOneExists(chooser(from), 15_000); ui.onNode(chooser(from)).performClick(); ui.waitUntilAtLeastOneExists(isPopup(), 5_000)
+        return ui.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().mapNotNull { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.firstOrNull()?.text } }
+    private fun choose(d: LocalDate) = ui.onNode(hasText(name(d)) and hasClickAction() and hasAnyAncestor(isPopup())).performClick()
     private fun arrow(name: String) = ui.onNodeWithContentDescription(name)
     private fun shell(c: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(c)).bufferedReader().readText()
 
     @Test fun onlyMonthsWithRecordsCanBeVisited() {
-        wait(first.format(month)); arrow("Previous month").assertDoesNotExist(); arrow("Next month").assertDoesNotExist()
+        wait(name(first)); ui.onNode(chooser(first)).assertDoesNotExist()
         spend("Three back", first.minusMonths(3)); spend("Two years back", first.minusMonths(24))
-        ui.waitUntilAtLeastOneExists(hasContentDescription("Previous month"), 10_000); arrow("Next month").assertIsNotEnabled()
-        icon("Previous month"); wait(first.minusMonths(3).format(month)); wait("Three back"); wait("Transactions in"); gone("Available to spend")
-        arrow("Previous month").assertIsNotEnabled() // Home stops at one year.
+        assertEquals("Home stops at one year", listOf(name(first), name(first.minusMonths(3))), choices(first))
+        choose(first.minusMonths(3)); wait("Three back"); wait("Transactions in"); gone("a day left")
         tab("Insights"); icon("Previous month"); wait(first.minusMonths(24).format(month)); arrow("Previous month").assertIsNotEnabled()
-        tab("Home"); wait(first.format(month)); wait("Available to spend")
+        tab("Home"); ui.waitUntilAtLeastOneExists(chooser(first), 15_000); wait("a day left")
     }
     @Test fun nextMonthAppearsOnlyWhenSomethingIsPlanned() {
         val next = first.plusMonths(1); val id = spend("Planned", next)
-        ui.waitUntilAtLeastOneExists(hasContentDescription("Next month"), 10_000); icon("Next month"); wait(next.format(month)); arrow("Next month").assertIsNotEnabled()
-        runBlocking { services.ledger.reverse(id) }; wait(first.format(month)); ui.waitUntilDoesNotExist(hasContentDescription("Next month"), 10_000)
+        assertEquals(listOf(name(next), name(first)), choices(first)); choose(next); ui.waitUntilAtLeastOneExists(chooser(next), 10_000)
+        runBlocking { services.ledger.reverse(id) }; wait(name(first)); ui.waitUntilDoesNotExist(chooser(first), 10_000)
     }
     @Test fun datesStopOneMonthAhead() {
         openAdd("Expense"); ui.onNode(hasText("Date:", substring = true) and hasClickAction()).performScrollTo().press(); wait("OK")
@@ -51,7 +56,7 @@ class PracticalUseTest : ScreenTest() {
         openAdd("Expense"); type("Amount", "4321"); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4")
         wait("Discard this entry?"); tap("Keep editing"); gone("Discard this entry?"); wait("4321"); field("Amount").assertIsDisplayed()
         shell("input keyevent 4"); wait("Discard this entry?"); tap("Discard"); gone("Title (optional)")
-        tap("Add"); wait("Title (optional)"); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4"); gone("Title (optional)") // Nothing typed, nothing asked.
+        startAdd(); wait("Title (optional)"); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4"); gone("Title (optional)") // Nothing typed, nothing asked.
     }
     @Test fun reversingAsksFirst() {
         spend("Tea", LocalDate.now()); tab("Activity"); tap("Tea"); tap("Reverse"); tap("Cancel"); assertEquals(9_990_000, balance("Bank")); wait("Tea")
@@ -91,7 +96,7 @@ class PracticalUseTest : ScreenTest() {
             assertTrue("$where, box ${i + 1}: ends at $bottom but the keyboard starts at $top", bottom <= top + 4)
         }
     }
-    private fun again() { activity.close(); activity = androidx.test.core.app.ActivityScenario.launch(com.example.hisaabkitaab.app.MainActivity::class.java); wait("Recorded balance") }
+    private fun again() { activity.close(); activity = androidx.test.core.app.ActivityScenario.launch(com.example.hisaabkitaab.app.MainActivity::class.java); wait("Balance") }
     private fun setting(row: String) { icon("Settings"); ui.onNodeWithText(row).performScrollTo().performClick(); ui.waitForIdle() }
 
     @Test fun keyboardNeverCoversAnEntryForm() {
@@ -103,7 +108,7 @@ class PracticalUseTest : ScreenTest() {
     }
     @Test fun keyboardNeverCoversAPlanningForm() {
         shell("settings put secure show_ime_with_hard_keyboard 1")
-        tap("See calculation"); wait("Extra to keep back"); boxesStayVisible("Available to spend"); again()
+        ui.onNode(hasText("a day left", substring = true) and hasClickAction()).performClick(); wait("Extra to keep back"); boxesStayVisible("Available to spend"); again()
         tab("Insights"); reveal("Set a budget"); tap("Set a budget"); boxesStayVisible("Budget"); again()
         tab("Insights"); reveal("Add an event"); tap("Add an event"); boxesStayVisible("Event"); again()
         tab("Wallets"); reveal("Add a fund"); tap("Add a fund"); boxesStayVisible("Fund")
@@ -117,6 +122,13 @@ class PracticalUseTest : ScreenTest() {
         tab("Activity"); tap("Filters"); boxesStayVisible("Filters"); again()
         tab("Wallets"); tap("Bank"); tap("Check balance"); type("Actual balance", "5"); ui.onNode(hasText("Record the difference", substring = true)).performClick(); boxesStayVisible("Check balance"); again()
         icon("Review inbox"); tap("Paste a bank alert"); boxesStayVisible("Paste")
+    }
+    @Test fun theIslandOpensToShowEveryAccount() {
+        wait("2 accounts"); ui.onNodeWithText("Bank").assertDoesNotExist(); tap("2 accounts"); wait("Bank"); wait("Cash"); wait("Add account"); tap("Bank"); wait("Check balance"); icon("Back"); wait("2 accounts")
+    }
+    @Test fun stonesOpenWhatTheyName() {
+        for ((stone, sign) in listOf("Review inbox" to "Nothing to review", "Monthly review" to "Monthly review", "Regular bills and income" to "Add a regular item")) { icon(stone); wait(sign); shell("input keyevent 4"); wait("2 accounts") }
+        icon("Split bill"); wait("Total bill"); again(); icon("Lend"); wait("Person's name")
     }
     private fun senders() { app.capture.setEnabled(true); setting("Bank SMS senders"); ui.waitUntilAtLeastOneExists(hasText("Sender") and hasSetTextAction(), 15_000) }
     @Test fun aTypedSmsSenderIsNeverLostUnnoticed() {

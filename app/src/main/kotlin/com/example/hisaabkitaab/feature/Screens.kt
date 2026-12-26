@@ -41,7 +41,7 @@ val LocalHideAmounts = staticCompositionLocalOf { false }
 @Composable fun money(minor: Long): String = if (LocalHideAmounts.current) stringResource(R.string.hidden_amount) else formatPkr(minor)
 
 val Tabular = TextStyle(fontFeatureSettings = "tnum")
-private val Pad = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
+private val Pad = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp) // Room to scroll clear of the Add button.
 
 @Composable fun SectionTitle(text: String) =
     Text(text, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -78,75 +78,6 @@ private val Pad = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom =
 @Composable private fun Panel(modifier: Modifier = Modifier, colors: CardColors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), border: androidx.compose.foundation.BorderStroke? = CardDefaults.outlinedCardBorder(), content: @Composable ColumnScope.() -> Unit) = Card(
     Modifier.fillMaxWidth().clip(CardDefaults.shape).then(modifier), colors = colors, border = border,
 ) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), content = content) }
-
-@Composable
-fun HomeScreen(vm: LedgerViewModel, o: Overview?, onSeeAll: (Period) -> Unit, toReview: Period?, onReviewMonth: () -> Unit, budgets: List<BudgetProgress>, pending: Int, plan: PlanView?, onPlan: () -> Unit, due: List<DueItem>, onRegular: () -> Unit, onHide: () -> Unit, people: List<PersonBalance>, onPeople: () -> Unit, onReview: () -> Unit, onAdd: () -> Unit, onAddAccount: () -> Unit, onOpen: (ActivityRow) -> Unit) {
-    if (o == null) return Loading()
-    val all by vm.months.collectAsStateWithLifecycle()
-    val current = remember(all) { all.firstOrNull { java.time.LocalDate.now() in it } }
-    val months = all.filter { current == null || it.start >= current.start.minusMonths(12) } // Home looks back one year; Insights has the rest.
-    LaunchedEffect(o.period, months) { if (current != null && o.period.start < months.first().start) vm.period.value = current }
-    val now = java.time.LocalDate.now() in o.period
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = Pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { PeriodPicker(o.period, months) { vm.period.value = it } }
-        item {
-            val c = MaterialTheme.colorScheme
-            val dark = c.background.luminance() < .5f
-            // The one strong block of brand colour, so the main figure is found first.
-            Panel(colors = CardDefaults.cardColors(if (dark) c.primaryContainer else c.primary, if (dark) c.onPrimaryContainer else c.onPrimary), border = null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(if (now) R.string.recorded_balance else R.string.balance_now), Modifier.weight(1f))
-                    val hidden = LocalHideAmounts.current
-                    IconButton(onHide) { Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts)) }
-                }
-                Text(money(o.liquid), style = MaterialTheme.typography.headlineLarge.merge(Tabular), fontWeight = FontWeight.SemiBold)
-                if (o.owed != 0L) Text(stringResource(R.string.card_owed, money(o.owed)), style = MaterialTheme.typography.bodyMedium)
-                HorizontalDivider(color = LocalContentColor.current.copy(alpha = .25f))
-                Row(Modifier.fillMaxWidth()) {
-                    Metric(stringResource(R.string.income), o.totals.income, Modifier.weight(1f))
-                    Metric(stringResource(R.string.personal_spending), o.totals.spending, Modifier.weight(1f))
-                }
-                Text(stringResource(R.string.balance_note), style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        // These are about today, so they would be misleading beside another month.
-        if (now && toReview != null) item {
-            Card(onReviewMonth, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)) {
-                Text(stringResource(R.string.review_last_month, toReview.start.format(DateTimeFormatter.ofPattern("MMMM"))), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
-        }
-        if (now && plan != null) item { PlanCard(plan, onPlan) }
-        val soon = due.filter { it.dueDay <= java.time.LocalDate.now().toEpochDay() + 14 }
-        if (now && soon.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.coming_up)) }
-            items(soon.take(3), key = { "u${it.item.id}${it.dueDay}" }) { DueRow(it, onRegular) }
-            if (soon.size > 3) item { TextButton(onRegular) { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.more_due, soon.size - 3, soon.size - 3)) } }
-        }
-        val owedToMe = people.sumOf { it.owesMe }; val iOwe = people.sumOf { it.iOwe }
-        if (now && (owedToMe > 0 || iOwe > 0)) item {
-            Panel(Modifier.clickableRow(onPeople)) {
-                Row { Metric(stringResource(R.string.owed_to_you), owedToMe, Modifier.weight(1f)); Metric(stringResource(R.string.you_owe_total), iOwe, Modifier.weight(1f)) }
-                Text(stringResource(R.string.owed_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (pending > 0) item {
-            Card(onReview, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(androidx.compose.ui.res.pluralStringResource(R.plurals.pending_review, pending, pending), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.review), fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-        if (budgets.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.budgets)) }
-            items(budgets.take(3), key = { "b" + it.scope }) { BudgetRow(it) {} }
-        }
-        item { SectionTitle(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, o.period.start.format(DateTimeFormatter.ofPattern("MMMM")))) }
-        if (o.accounts.none { !it.archived }) item { Empty(stringResource(R.string.no_accounts), stringResource(R.string.add_account), onAddAccount) }
-        else if (o.recent.isEmpty()) item { Empty(stringResource(R.string.no_activity), stringResource(R.string.add_transaction), onAdd) }
-        items(o.recent, key = { it.id }) { EntryRow(it, onOpen) }
-        if (!now && o.recent.size >= 6) item { TextButton({ onSeeAll(o.period) }) { Text(stringResource(R.string.see_all)) } }
-    }
-}
 
 /** A tappable list row whose text lines up with the headings and cards around it. */
 @Composable

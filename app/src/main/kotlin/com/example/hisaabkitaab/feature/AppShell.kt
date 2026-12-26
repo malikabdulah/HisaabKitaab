@@ -137,17 +137,18 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
         AccountScreen(vm, opened, drafts?.size ?: 0, snack, { accountId = null }) { selected = it }
     } else {
         Scaffold(
-            topBar = { TopAppBar({ Text(stringResource(if (reviewing) R.string.review_inbox else if (tab == Tab.HOME) R.string.app_name else tab.label), Modifier.semantics { heading() }) }, actions = {
+            // Home carries its own month and settings row.
+            topBar = { if (tab != Tab.HOME || reviewing) TopAppBar({ Text(stringResource(if (reviewing) R.string.review_inbox else if (tab == Tab.HOME) R.string.app_name else tab.label), Modifier.semantics { heading() }) }, actions = {
                 IconButton({ reviewing = true }) { BadgedBox({ if (!drafts.isNullOrEmpty()) CompactText { Badge { Text("${drafts?.size}") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
                 IconButton({ settings = true }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
             }) },
             snackbarHost = { SnackbarHost(snack) },
+            floatingActionButton = { if (tab != Tab.HOME && !reviewing) ExtendedFloatingActionButton({ Text(stringResource(R.string.add)) }, { Icon(Icons.Outlined.Add, null) }, { add() }, containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer) },
             bottomBar = {
                 NavigationBar {
                     @Composable fun item(t: Tab, icon: androidx.compose.ui.graphics.vector.ImageVector) = this@NavigationBar.run {
-                        NavigationBarItem(tab == t && !reviewing, { tab = t; reviewing = false }, { Icon(icon, null) }, label = { BarLabel(t.label) }, colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.primary)) }
+                        NavigationBarItem(tab == t && !reviewing, { tab = t; reviewing = false }, { Icon(icon, null) }, label = { BarLabel(t.label) }, colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface)) }
                     item(Tab.HOME, Icons.Outlined.Home); item(Tab.ACTIVITY, Icons.AutoMirrored.Outlined.ReceiptLong)
-                    NavigationBarItem(false, { add() }, { Icon(Icons.Outlined.AddCircle, null, tint = MaterialTheme.colorScheme.primary) }, label = { BarLabel(R.string.add) })
                     item(Tab.WALLETS, Icons.Outlined.AccountBalanceWallet); item(Tab.INSIGHTS, Icons.Outlined.Insights)
                 }
             },
@@ -156,7 +157,12 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 if (reviewing) ReviewScreen(drafts.orEmpty(), rules, categories, people, { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) }, due, { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } }, { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; adding = true } },
                     { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { paste = "" })
                 else when (tab) {
-                    Tab.HOME -> HomeScreen(vm, overview, { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY }, toReview, { toReview?.let { vm.period.value = it; closing = true } }, budgets, drafts?.size ?: 0, plan, { planning = true }, due, { regular = true }, { prefs.setHideAmounts(!prefs.hideAmounts.value) }, people, { tab = Tab.WALLETS }, { reviewing = true }, { add() }, { addingAccount = true }) { selected = it }
+                    Tab.HOME -> HomeScreen(vm, overview, toReview, budgets, drafts?.size ?: 0, plan, due, people, HomeActions(
+                        settings = { settings = true }, hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) },
+                        add = { t -> if (accounts.isEmpty()) addingAccount = true else { preset = AddPreset(t, null); adding = true } }, more = { openMore(MoreStart(it)) },
+                        account = { accountId = it }, addAccount = { addingAccount = true }, plan = { planning = true }, inbox = { reviewing = true },
+                        month = { if (java.time.LocalDate.now() in vm.period.value) toReview?.let { vm.period.value = it }; closing = true }, bills = { regular = true }, people = { tab = Tab.WALLETS },
+                        seeAll = { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY }, open = { selected = it }))
                     Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories) { selected = it }
                     Tab.WALLETS -> WalletsScreen(overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
                     Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }

@@ -48,6 +48,6 @@ class CoreJourneyTest {
         entry("Expense", "3000", "Test Card", "Category" to "Shopping", "Paid from")
         entry("Transfer", "3000", "Test Bank", "To" to "Test Card", "From")
         waitText("Rs. 10,800"); waitText("Rs. 5,000")
-        tap("Home"); waitText("Rs. 15,800"); waitText("Rs. 4,200")
+        tap("Home"); waitText("Rs. 15,800"); ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Rs. 4,200")); waitText("Rs. 4,200")
     }
 }

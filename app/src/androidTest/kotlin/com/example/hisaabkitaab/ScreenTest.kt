@@ -57,8 +57,11 @@ abstract class ScreenTest {
     /** Pressed directly, because the keyboard sliding in moves these while a tap by position is on its way. */
     protected fun SemanticsNodeInteraction.press() { performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
     protected fun save() = ui.onNodeWithText("Save").press()
-    protected fun openAdd(type: String) { tap("Add"); wait("Title (optional)"); ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).press() }
-    protected fun openMore(kind: String) { tap("Add"); wait("Title (optional)"); ui.onNode(hasText(kind) and hasClickAction()).press(); ui.waitForIdle() }
+    /** Home adds from its own buttons, the other tabs from Add. */
+    protected fun startAdd() { val add = hasText("Add") and hasClickAction(); val home = hasText("Expense") and hasClickAction()
+        ui.waitUntil(15_000) { ui.onAllNodes(add or home).fetchSemanticsNodes().isNotEmpty() }; ui.onAllNodes(add or home).onFirst().performClick(); ui.waitForIdle() }
+    protected fun openAdd(type: String) { startAdd(); wait("Title (optional)"); ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).press() }
+    protected fun openMore(kind: String) { startAdd(); wait("Title (optional)"); ui.onNode(hasText(kind) and hasClickAction()).press(); ui.waitForIdle() }
     protected fun saved() {
         save()
         try { ui.waitUntilDoesNotExist(hasText("Title (optional)"), 10_000) } catch (e: ComposeTimeoutException) { throw AssertionError("The form stayed open showing: " + shown(), e) }
