@@ -1,13 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - New look for the whole app: coloured islands, stones and a new font, in light and dark. Every feature is still there, and how money is recorded and calculated has not changed.
 - Home: the balance, the month and your accounts sit on one island, with shortcuts to the review inbox, monthly review, split, lend and bills below it.
 - New: six dark looks to choose from in Settings.
 - New app icon, widget look and chart colours.
-- New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
-- SMS apps that list several unread messages together are read one message at a time, and a message shown again is not added twice.
+- New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored, unread messages shown together are read one at a time, and a repeated one is not added twice.
 
 ## 0.3.0
 
