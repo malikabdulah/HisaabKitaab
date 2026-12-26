@@ -136,7 +136,8 @@ private fun BalanceIsland(o: Overview, now: Boolean, plan: PlanView?, act: HomeA
     val progress by animateFloatAsState(shown, tween(700), label = "month")
     CompositionLocalProvider(LocalContentColor provides c.onLand) {
         Column(Modifier.fillMaxWidth().background(c.land, IslandShape).padding(start = Side, end = Side, top = 20.dp, bottom = 24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Nearer the figure it names than the edge of the island.
+            Row(Modifier.offset(y = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(if (now) R.string.balance else R.string.balance_now), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 val hidden = LocalHideAmounts.current
                 IconButton(act.hide, Modifier.offset(x = 11.dp)) { Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts)) }
