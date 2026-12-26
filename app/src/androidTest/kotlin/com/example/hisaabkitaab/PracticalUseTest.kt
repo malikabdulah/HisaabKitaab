@@ -126,6 +126,10 @@ class PracticalUseTest : ScreenTest() {
     @Test fun theIslandOpensToShowEveryAccount() {
         wait("2 accounts"); ui.onNodeWithText("Bank").assertDoesNotExist(); tap("2 accounts"); wait("Bank"); wait("Cash"); wait("Add account"); tap("Bank"); wait("Check balance"); icon("Back"); wait("2 accounts")
     }
+    @Test fun darkColoursAreRememberedAndTheAddButtonHasAName() {
+        icon("Settings"); pick("Dark mode colours", "Orchid"); assertEquals(com.example.hisaabkitaab.core.ui.DarkStyle.ORCHID, app.ui.darkStyle.value); app.ui.reload(); assertEquals(com.example.hisaabkitaab.core.ui.DarkStyle.ORCHID, app.ui.darkStyle.value); icon("Back")
+        for (t in listOf("Activity", "Wallets", "Insights")) { tab(t); ui.onNode(hasContentDescription("Add") and hasClickAction()).assertIsDisplayed() }
+    }
     @Test fun stonesOpenWhatTheyName() {
         for ((stone, sign) in listOf("Review inbox" to "Nothing to review", "Monthly review" to "Monthly review", "Regular bills and income" to "Add a regular item")) { icon(stone); wait(sign); shell("input keyevent 4"); wait("2 accounts") }
         icon("Split bill"); wait("Total bill"); again(); icon("Lend"); wait("Person's name")

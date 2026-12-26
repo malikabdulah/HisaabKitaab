@@ -521,4 +521,11 @@
     <string name="tomorrow">Tomorrow</string>
     <string name="a_to_b">%1$s to %2$s</string>
     <string name="paid_by_x">paid by %1$s</string>
+    <string name="dark_colours">Dark mode colours</string>
+    <string name="dark_glow">Island glow</string>
+    <string name="dark_moonlit">Moonlit blue</string>
+    <string name="dark_lagoon">Night lagoon</string>
+    <string name="dark_orchid">Orchid</string>
+    <string name="dark_sunset">Sunset</string>
+    <string name="dark_black">True black</string>
 </resources>

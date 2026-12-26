@@ -31,7 +31,7 @@ class CoreJourneyTest {
         ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().press()
     }
     private fun entry(type: String, amount: String, from: String, second: Pair<String, String>, fromLabel: String) {
-        tap("Add"); waitText("Title (optional)")
+        val add = hasContentDescription("Add") and hasClickAction(); ui.waitUntilAtLeastOneExists(add, 15_000); ui.onNode(add).press(); waitText("Title (optional)")
         ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).performClick()
         field("Amount").performTextInput(amount); pick(fromLabel, from); pick(second.first, second.second)
         ui.onNodeWithText("Save").press()

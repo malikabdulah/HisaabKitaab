@@ -143,7 +143,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 IconButton({ settings = true }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
             }) },
             snackbarHost = { SnackbarHost(snack) },
-            floatingActionButton = { if (tab != Tab.HOME && !reviewing) ExtendedFloatingActionButton({ Text(stringResource(R.string.add)) }, { Icon(Icons.Outlined.Add, null) }, { add() }, containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer) },
+            floatingActionButton = { if (tab != Tab.HOME && !reviewing) ExtendedFloatingActionButton({ Text(stringResource(R.string.add)) }, { Icon(Icons.Outlined.Add, stringResource(R.string.add)) }, { add() }, containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer) },
             bottomBar = {
                 NavigationBar {
                     @Composable fun item(t: Tab, icon: androidx.compose.ui.graphics.vector.ImageVector) = this@NavigationBar.run {

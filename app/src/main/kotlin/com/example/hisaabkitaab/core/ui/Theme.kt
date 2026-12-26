@@ -25,10 +25,6 @@ private val LightIsland = IslandColors(
     land = Color(0xFF8FE06A), onLand = Color(0xFF12302B), path = Color(0xFF12302B), pathAhead = Color(0xFF5FB53C), marker = Color.White, ink = Color(0xFF12302B),
     yellow = Color(0xFFFFE14A), coral = Color(0xFFFF8063), blue = Color(0xFF5FB6FF), lilac = Color(0xFFE3C2FF), white = Color.White, peach = Color(0xFFFFB3A1), badge = Color(0xFF12302B), onBadge = Color.White,
 )
-private val DarkIsland = IslandColors(
-    land = Color(0xFF1F5A34), onLand = Color(0xFFEFFAE8), path = Color(0xFFFFE14A), pathAhead = Color(0xFF4B8A55), marker = Color.White, ink = Color(0xFF0D2420),
-    yellow = Color(0xFFF2D449), coral = Color(0xFFF58A70), blue = Color(0xFF6FB8F2), lilac = Color(0xFFD3B4EE), white = Color(0xFFE6F2F0), peach = Color(0xFFF0AC9B), badge = Color(0xFFEFFAE8), onBadge = Color(0xFF0D2420),
-)
 val LocalIsland = staticCompositionLocalOf { LightIsland }
 
 private val Light = lightColorScheme(
@@ -41,15 +37,22 @@ private val Light = lightColorScheme(
     inverseSurface = Color(0xFF12302B), inverseOnSurface = Color(0xFFEAF7FA), inversePrimary = Color(0xFF8FE06A),
     tertiary = Color(0xFF7A5200), onTertiary = Color.White, tertiaryContainer = Color(0xFFFFE14A), onTertiaryContainer = Color(0xFF12302B),
 )
-private val Dark = darkColorScheme(
-    primary = Color(0xFF9BE27A), onPrimary = Color(0xFF0B2A17), primaryContainer = Color(0xFF1F5A34), onPrimaryContainer = Color(0xFFEFFAE8),
-    secondary = Color(0xFF9ACDF5), onSecondary = Color(0xFF08304D), secondaryContainer = Color(0xFF2B6B40), onSecondaryContainer = Color(0xFFEFFAE8),
-    background = Color(0xFF0B1F26), onBackground = Color(0xFFE8F5F6), surface = Color(0xFF0B1F26), onSurface = Color(0xFFE8F5F6),
-    surfaceVariant = Color(0xFF1B3A43), onSurfaceVariant = Color(0xFFA9C6C8), surfaceContainerLowest = Color(0xFF122B33),
-    surfaceContainerLow = Color(0xFF122B33), surfaceContainer = Color(0xFF122B33), surfaceContainerHigh = Color(0xFF19353E), surfaceContainerHighest = Color(0xFF203F49),
-    error = Color(0xFFFFB4A8), onError = Color(0xFF5F1410), outline = Color(0xFF7FA0A2), outlineVariant = Color(0xFF2A4C55),
-    inverseSurface = Color(0xFFE8F5F6), inverseOnSurface = Color(0xFF12302B), inversePrimary = Color(0xFF17603A),
-    tertiary = Color(0xFFF2D449), onTertiary = Color(0xFF332900), tertiaryContainer = Color(0xFF5B4A00), onTertiaryContainer = Color(0xFFFFF0A6),
+/** Dark looks to choose from. Each keeps the bright island and stones of the light theme over its own night colour. */
+enum class DarkStyle(val label: Int, val water: Long, val card: Long, val high: Long, val variant: Long, val muted: Long, val line: Long, val text: Long, val land: Long, val ink: Long, val ahead: Long, val accent: Long) {
+    GLOW(R.string.dark_glow, 0xFF0C2733, 0xFF143644, 0xFF1B4252, 0xFF20495A, 0xFFA9CBD6, 0xFF2C5768, 0xFFEAF7FA, 0xFF8FE06A, 0xFF0F2A26, 0xFF57AB38, 0xFFA4EE80),
+    MOONLIT(R.string.dark_moonlit, 0xFF12183A, 0xFF1B2350, 0xFF242E63, 0xFF2C376F, 0xFFB4BEE6, 0xFF3A4684, 0xFFEEF1FF, 0xFF86A2FF, 0xFF0E1436, 0xFF5B79DE, 0xFFB5C6FF),
+    LAGOON(R.string.dark_lagoon, 0xFF052A30, 0xFF0C3A41, 0xFF124750, 0xFF17515A, 0xFF9FCBCB, 0xFF205E67, 0xFFE6FAF8, 0xFF45D3BF, 0xFF04262B, 0xFF219F8E, 0xFF79E6D6),
+    ORCHID(R.string.dark_orchid, 0xFF1C1233, 0xFF291C48, 0xFF33245A, 0xFF3C2B67, 0xFFC3B3E0, 0xFF4B3979, 0xFFF5EFFF, 0xFFBE9DFF, 0xFF1B0F38, 0xFF9170DA, 0xFFD6C2FF),
+    SUNSET(R.string.dark_sunset, 0xFF241426, 0xFF341F36, 0xFF402843, 0xFF4B304E, 0xFFD9B8CC, 0xFF5C3E5E, 0xFFFFF1F2, 0xFFFF9C7A, 0xFF2C1016, 0xFFD86C49, 0xFFFFBBA3),
+    BLACK(R.string.dark_black, 0xFF000000, 0xFF131816, 0xFF1C2320, 0xFF242C29, 0xFFAEBFB8, 0xFF36413C, 0xFFF1F7F4, 0xFF8FE06A, 0xFF0F2A26, 0xFF57AB38, 0xFFA4EE80)
+}
+private fun island(d: DarkStyle) = LightIsland.copy(land = Color(d.land), onLand = Color(d.ink), path = Color(d.ink), pathAhead = Color(d.ahead), ink = Color(d.ink), badge = Color(d.text), onBadge = Color(d.ink))
+private fun scheme(d: DarkStyle) = darkColorScheme(
+    primary = Color(d.accent), onPrimary = Color(d.ink), primaryContainer = Color(d.land), onPrimaryContainer = Color(d.ink), secondary = Color(0xFF9ACDF5), onSecondary = Color(d.ink),
+    secondaryContainer = Color(d.land), onSecondaryContainer = Color(d.ink), tertiary = Color(0xFFFFE14A), onTertiary = Color(d.ink), tertiaryContainer = Color(0xFFFFE14A), onTertiaryContainer = Color(d.ink),
+    background = Color(d.water), onBackground = Color(d.text), surface = Color(d.water), onSurface = Color(d.text), surfaceVariant = Color(d.variant), onSurfaceVariant = Color(d.muted),
+    surfaceContainerLowest = Color(d.card), surfaceContainerLow = Color(d.card), surfaceContainer = Color(d.card), surfaceContainerHigh = Color(d.high), surfaceContainerHighest = Color(d.variant),
+    error = Color(0xFFFFB4A8), onError = Color(0xFF5F1410), outline = Color(d.muted), outlineVariant = Color(d.line), inverseSurface = Color(d.text), inverseOnSurface = Color(d.ink), inversePrimary = Color(0xFF17603A),
 )
 
 @OptIn(ExperimentalTextApi::class)
@@ -63,9 +66,9 @@ private val Type = Typography().run { copy(
     bodyLarge.ours().copy(letterSpacing = titleLarge.letterSpacing), bodyMedium.ours().copy(letterSpacing = titleLarge.letterSpacing), bodySmall.ours(), labelLarge.ours(), labelMedium.ours(), labelSmall.ours()) }
 
 @Composable
-fun HisaabTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) = CompositionLocalProvider(LocalIsland provides if (dark) DarkIsland else LightIsland) {
+fun HisaabTheme(dark: Boolean = isSystemInDarkTheme(), style: DarkStyle = DarkStyle.GLOW, content: @Composable () -> Unit) = CompositionLocalProvider(LocalIsland provides if (dark) island(style) else LightIsland) {
     MaterialTheme(
-        colorScheme = if (dark) Dark else Light, typography = Type,
+        colorScheme = if (dark) scheme(style) else Light, typography = Type,
         shapes = Shapes(medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp)),
         content = content,
     )

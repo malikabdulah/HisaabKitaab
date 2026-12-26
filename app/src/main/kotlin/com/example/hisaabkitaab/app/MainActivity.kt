@@ -55,6 +55,7 @@ class MainActivity : FragmentActivity() {
         val prefs = getSharedPreferences("ui", MODE_PRIVATE) // Non-sensitive flags only.
         setContent {
             val theme by app.ui.theme.collectAsState()
+            val style by app.ui.darkStyle.collectAsState()
             val hide by app.ui.hideAmounts.collectAsState()
             val dark = when (theme) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
             // System bars must follow the chosen theme, not the phone's. Before Android 10 this also sets the
@@ -65,7 +66,7 @@ class MainActivity : FragmentActivity() {
                     SystemBarStyle.auto(Color.argb(0xe6, 0xFF, 0xFF, 0xFF), Color.argb(0x80, 0x1b, 0x1b, 0x1b)) { dark },
                 )
             }
-            CompositionLocalProvider(LocalHideAmounts provides hide) { HisaabTheme(dark) {
+            CompositionLocalProvider(LocalHideAmounts provides hide) { HisaabTheme(dark, style) {
                 val locked by app.lock.locked.collectAsState()
                 val secure by app.lock.enabled.collectAsState()
                 // Hides balances from screenshots and the recents preview while app lock is on.

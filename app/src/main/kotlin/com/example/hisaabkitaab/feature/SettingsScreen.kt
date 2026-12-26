@@ -94,6 +94,8 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
                 val startDay by prefs.startDay.collectAsStateWithLifecycle()
                 SectionTitle(stringResource(R.string.preferences))
                 Picker(stringResource(R.string.appearance), ThemeMode.entries, theme, { stringResource(when (it) { ThemeMode.SYSTEM -> R.string.theme_system; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark }) }, false) { prefs.setTheme(it) }
+                val style by prefs.darkStyle.collectAsStateWithLifecycle()
+                Picker(stringResource(R.string.dark_colours), com.example.hisaabkitaab.core.ui.DarkStyle.entries, style, { stringResource(it.label) }, false) { prefs.setDarkStyle(it) }
                 Picker(stringResource(R.string.month_starts), (1..28).toList(), startDay, { it.toString() }, false) { prefs.setStartDay(it) }
             }
             val hidden by prefs.hideAmounts.collectAsStateWithLifecycle()
