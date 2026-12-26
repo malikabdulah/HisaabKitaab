@@ -16,4 +16,11 @@ class SmsSenderTest {
         val prefixed = (AlertParser.parse("8001. PKR 850 spent at Example Cafe") as ParseResult.Candidate).observation
         assertEquals(85_000L, alone.amountMinor); assertNotEquals(85_000L, prefixed.amountMinor)
     }
+    @Test fun onlyTheNewestOfSeveralUnreadMessagesIsRead() {
+        val new = "PKR 60,000 credited to your account"
+        assertEquals(new, SmsSender.newest(new, "PKR 850 spent at Example Cafe\nYour OTP is 445566\n$new"))
+        assertEquals(new, SmsSender.newest(new, new)); assertEquals(new, SmsSender.newest(new, null)); assertEquals(new, SmsSender.newest(null, new)); assertEquals(new, SmsSender.newest(" ", new)); assertNull(SmsSender.newest(null, null))
+        assertEquals("a shortened preview gives way to the full message", "$new. Ref 12345", SmsSender.newest("PKR 60,000 credited…", "$new. Ref 12345"))
+        assertEquals("one message of several lines stays whole", "Spent\n$new", SmsSender.newest("Spent\n$new", "Spent\n$new"))
+    }
 }
