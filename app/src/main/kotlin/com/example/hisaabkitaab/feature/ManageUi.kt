@@ -87,6 +87,7 @@ fun reconciliationText(r: ReconciliationState?): String = when {
 fun AccountScreen(vm: LedgerViewModel, a: AccountBalance, pendingDrafts: Int, snack: SnackbarHostState, back: () -> Unit, onOpen: (ActivityRow) -> Unit) {
     val rows by remember(a.id) { vm.accountActivity(a.id) }.collectAsStateWithLifecycle(null)
     val checks by vm.reconciliations.collectAsStateWithLifecycle()
+    val history by remember(a.id) { vm.checks(a.id) }.collectAsStateWithLifecycle(emptyList())
     var renaming by remember { mutableStateOf(false) }
     var archiving by remember { mutableStateOf(false) }
     var checking by rememberSaveable { mutableStateOf(false) }
@@ -105,6 +106,8 @@ fun AccountScreen(vm: LedgerViewModel, a: AccountBalance, pendingDrafts: Int, sn
                     TextButton({ renaming = true }) { Text(stringResource(R.string.rename)) }
                     TextButton({ if (a.archived) vm.setArchived(a.id, false) else archiving = true }) { Text(stringResource(if (a.archived) R.string.unarchive else R.string.archive)) }
                 }
+                if (history.isNotEmpty()) { SectionTitle(stringResource(R.string.balance_history))
+                    history.take(5).forEach { h -> LabelledAmount(shortDate(h.epochDay), money(if (card) -h.balanceMinor else h.balanceMinor), MaterialTheme.typography.bodyMedium) } }
                 SectionTitle(stringResource(R.string.activity))
             }
             if (rows?.isEmpty() == true) item { Empty(stringResource(R.string.no_activity)) }

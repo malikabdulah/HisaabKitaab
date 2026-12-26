@@ -70,6 +70,8 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     var preset by remember { mutableStateOf<AddPreset?>(null) }
     var managing by rememberSaveable { mutableStateOf(false) }
     var paste by remember { mutableStateOf<String?>(null) }
+    var pairing by remember { mutableStateOf<Pair<com.example.hisaabkitaab.data.local.CaptureDraftEntity, com.example.hisaabkitaab.data.local.CaptureDraftEntity>?>(null) }
+    var reporting by remember { mutableStateOf<ReportedBalance?>(null) }
     val request by external.collectAsStateWithLifecycle()
     LaunchedEffect(request, overview != null) { request?.let {
         managing = false; settings = false
@@ -179,8 +181,16 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                     editAmount = { e, title -> pad.edit(e, title); bar = BarMode.PAD; scope.launch { homeList.animateScrollToItem(0) } },
                 ))
                 else Box(Modifier.padding(inner)) {
-                    if (reviewing) ReviewScreen(drafts.orEmpty(), rules, categories, people, { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) }, due, { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } }, { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; adding = true } },
-                        { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { paste = "" })
+                    if (reviewing) ReviewScreen(vm, drafts.orEmpty(), accounts, rules, categories, people, due, ReviewActions(
+                        review = { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; preset = null; adding = true } },
+                        ignore = { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) },
+                        settle = { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) },
+                        due = { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } },
+                        link = { d, e -> vm.linkDraft(d.id, e.id) { ok -> if (ok) { ReviewNotifier.cancel(context, d.id); scope.launch { if (snack.say(res.getString(R.string.linked), res.getString(R.string.undo), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unlinkDraft(d.id) } } } },
+                        merge = { d, t -> vm.mergeDraft(d.id, t.id) { ok -> if (ok) { ReviewNotifier.cancel(context, d.id); scope.launch { if (snack.say(res.getString(R.string.merged), res.getString(R.string.undo), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unlinkDraft(d.id) } } } },
+                        pair = { a, b -> pairing = a to b }, refund = { openMore(MoreStart(MoreKind.REFUND, draft = it)) },
+                        cash = { d -> draftId = d.id; preset = AddPreset(AddType.TRANSFER, null, accountId = vm.matches.value[d.id]?.usualAccount, toAccountId = accounts.firstOrNull { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }?.id); adding = true },
+                        balance = { reporting = it }, paste = { paste = "" }))
                     else when (tab) {
                         Tab.HOME -> Unit
                         Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories) { selected = it }
@@ -227,6 +237,8 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 })
         }
     }
+    pairing?.let { (a, b) -> OwnTransferDialog(vm, a, b, accounts, { pairing = null }) { id -> pairing = null; ReviewNotifier.cancel(context, a.id); ReviewNotifier.cancel(context, b.id); saved(id) } }
+    reporting?.let { x -> ReportedBalanceDialog(vm, x, accounts, drafts.orEmpty(), { d, account -> draftId = d.id; preset = AddPreset(if (d.direction == Direction.CREDIT) AddType.INCOME else AddType.EXPENSE, null, accountId = account); adding = true }) { reporting = null } }
     paste?.let { initial ->
         PasteDialog(initial, { paste = null }) { text ->
             paste = null
@@ -273,6 +285,8 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                     if (t.refundedMinor > 0) Text(stringResource(R.string.refunded_so_far, money(t.refundedMinor)))
                     if (t.remaining > 0) OutlinedButton({ selected = null; openMore(MoreStart(MoreKind.REFUND, refund = t)) }) { Text(stringResource(R.string.add_refund)) }
                 }
+                val alerts by produceState(emptyList<com.example.hisaabkitaab.data.local.CaptureDraftEntity>(), r.logicalEventId) { value = vm.linkedAlerts(r.logicalEventId) }
+                alerts.forEach { d -> Text(stringResource(R.string.linked_alert, alertTime(d))); TextButton({ vm.unlinkDraft(d.id); selected = null }) { Text(stringResource(R.string.unlink_alert)) } }
                 if (r.type in EVENT_TYPES) EventPick(events, eventLinks[r.logicalEventId]) { vm.setEvent(r.logicalEventId, it) }
                 if (r.notes.isNotBlank()) Text(r.notes)
                 if (detail?.second == true) Text(stringResource(R.string.reconciled_warning), color = MaterialTheme.colorScheme.error)

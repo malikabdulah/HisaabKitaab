@@ -90,11 +90,11 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     var amount by rememberSaveable { mutableStateOf((edit?.amountMinor ?: draft?.amountMinor ?: preset?.due?.item?.amountMinor ?: preset?.amountMinor)?.let(Money::toInput).orEmpty()) }
     var chosenTitle by rememberSaveable { mutableStateOf(edit?.title ?: preset?.due?.item?.title) }
     var chosenFrom by rememberSaveable { mutableStateOf(edit?.accountId ?: preset?.due?.item?.accountId ?: preset?.accountId) }
-    var to by rememberSaveable { mutableStateOf(edit?.toAccountId) }
+    var to by rememberSaveable { mutableStateOf(edit?.toAccountId ?: preset?.toAccountId) }
     var chosenCategory by rememberSaveable { mutableStateOf(edit?.categoryId ?: preset?.due?.item?.categoryId ?: preset?.categoryId) }
     var notes by rememberSaveable { mutableStateOf(edit?.notes.orEmpty()) }
     var event by rememberSaveable { mutableStateOf(currentEvent) }
-    var fee by rememberSaveable { mutableStateOf(edit?.feeMinor?.takeIf { it > 0 }?.let(Money::toInput).orEmpty()) }
+    var fee by rememberSaveable { mutableStateOf((edit?.feeMinor ?: draft?.feeMinor?.takeIf { preset?.type == AddType.TRANSFER })?.takeIf { it > 0 }?.let(Money::toInput).orEmpty()) }
     var fundTouched by rememberSaveable { mutableStateOf(edit != null || preset?.fundId != null || preset?.due != null) }
     var chosenFund by rememberSaveable { mutableStateOf(edit?.fundId ?: preset?.fundId) }
     // An existing entry cannot become money held for someone else; that is a different kind of record.
@@ -209,7 +209,10 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
 }
 
 @Composable
-fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = Modifier) {
+fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = Modifier, onImport: (() -> Unit)? = null) {
+    val detected by vm.detected.collectAsStateWithLifecycle()
+    val every by vm.drafts.collectAsStateWithLifecycle()
+    var using by remember { mutableStateOf<ReportedBalance?>(null) }
     val cash = stringResource(R.string.kind_cash)
     var kind by rememberSaveable { mutableStateOf(AccountKind.CASH) }
     val overview by vm.overview.collectAsStateWithLifecycle()
@@ -224,6 +227,11 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
     val signed = kind == AccountKind.BANK || kind == AccountKind.CREDIT_CARD
     val parsed = if (opening.isBlank()) Money.ParseResult.Ok(0) else Money.parseSigned(opening).let { if (!signed && it is Money.ParseResult.Ok && it.minor < 0) Money.ParseResult.Invalid(Money.Reason.NEGATIVE) else it }
     Column(modifier, Arrangement.spacedBy(12.dp)) {
+        // What the bank already said is quicker and surer than typing it.
+        detected.take(3).forEach { r -> FilledTonalButton({ using = r }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.use_detected, stringResource(balanceName(r.draft.balanceType), money(r.draft.balanceMinor!!)) + (r.draft.accountHint?.let { " ••$it" } ?: ""))) } }
+        if (detected.isNotEmpty()) Text(stringResource(R.string.detected_help), style = MaterialTheme.typography.bodySmall)
+        if (onImport != null) OutlinedButton(onImport, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.import_statement)) }
         Picker(stringResource(R.string.account_type), AccountKind.entries.filter { it.isUserAccount }, kind, { kindLabel(it) }, false) { if (name == cash) name = ""; kind = it }
         OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.account_name)) }, singleLine = true,
             isError = tried && name.isBlank() || taken && !saving, supportingText = if (taken && !saving) ({ Text(stringResource(R.string.name_taken)) }) else if (tried && name.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
@@ -241,4 +249,6 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
             }
         }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.add_account)) }
     }
+    // The payment itself stays in the inbox to be recorded there.
+    using?.let { r -> ReportedBalanceDialog(vm, r, overview?.accounts.orEmpty(), every.orEmpty(), { _, _ -> onSaved() }) { using = null; if (vm.detected.value.none { it.draft.id == r.draft.id }) onSaved() } }
 }

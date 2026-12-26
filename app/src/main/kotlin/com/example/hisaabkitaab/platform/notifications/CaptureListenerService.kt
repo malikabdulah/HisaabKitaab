@@ -6,6 +6,7 @@ import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import com.example.hisaabkitaab.app.HisaabApp
 import com.example.hisaabkitaab.app.OpenResult
+import com.example.hisaabkitaab.data.local.Channel as AlertChannel
 import com.example.hisaabkitaab.data.repository.CaptureResult
 import com.example.hisaabkitaab.domain.capture.SmsSender
 import kotlinx.coroutines.CoroutineScope
@@ -72,7 +73,7 @@ class CaptureListenerService : NotificationListenerService() {
     private suspend fun process(a: Alert) {
         if (if (a.sender != null) !app.capture.allowsSender(a.sender) else !app.capture.allows(a.packageName)) return // Consent may have been withdrawn while queued.
         val services = (app.open() as? OpenResult.Ready)?.services ?: return
-        val r = services.capture.ingest(a.packageName, a.key, a.text, a.at)
-        if (r is CaptureResult.Drafted) ReviewNotifier.show(this, r.id)
+        val r = services.capture.ingest(a.packageName, a.key, a.text, a.at, if (a.sender != null) AlertChannel.SMS else AlertChannel.NOTIFICATION)
+        if (r is CaptureResult.Drafted && !r.balanceOnly) ReviewNotifier.show(this, r.id)
     }
 }

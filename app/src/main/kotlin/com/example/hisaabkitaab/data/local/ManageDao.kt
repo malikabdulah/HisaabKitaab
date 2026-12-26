@@ -11,6 +11,7 @@ data class ReconciliationState(val accountId: String, val epochDay: Long, val st
 @Dao
 interface ManageDao {
     @Query("UPDATE account SET name = :name WHERE id = :id") suspend fun renameAccount(id: String, name: String)
+    @Query("UPDATE account SET maskedIdentifier = :mask WHERE id = :id") suspend fun setMask(id: String, mask: String)
     @Query("SELECT * FROM category ORDER BY archived, displayOrder, name") fun allCategories(): Flow<List<CategoryEntity>>
     @Insert suspend fun insertCategory(c: CategoryEntity)
     @Query("UPDATE category SET name = :name WHERE id = :id") suspend fun renameCategory(id: String, name: String)
@@ -21,6 +22,8 @@ interface ManageDao {
     suspend fun balanceAsOf(id: String, day: Long): Long
     @Query("SELECT COUNT(*) FROM posting p JOIN entry e ON e.id = p.entryId WHERE p.accountId = :id AND e.epochDay <= :day")
     suspend fun postingCountAsOf(id: String, day: Long): Int
+    @Query("SELECT * FROM reconciliation WHERE accountId = :id ORDER BY epochDay DESC, id DESC LIMIT 1") suspend fun lastCheck(id: String): ReconciliationEntity?
+    @Query("SELECT * FROM reconciliation WHERE accountId = :id ORDER BY id DESC LIMIT 50") fun checks(id: String): Flow<List<ReconciliationEntity>>
     @Insert suspend fun addReconciliation(r: ReconciliationEntity)
 
     @Query("""SELECT r.accountId, r.epochDay, r.postingCount != (SELECT COUNT(*) FROM posting p JOIN entry e ON e.id = p.entryId

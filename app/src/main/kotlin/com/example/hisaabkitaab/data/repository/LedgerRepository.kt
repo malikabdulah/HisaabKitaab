@@ -133,10 +133,55 @@ class LedgerRepository(
         dao.entryByKey("draft:$draftId")?.let { return@withTransaction CommandResult.Success(it.id, alreadyApplied = true) }
         val draft = db.capture().draft(draftId) ?: return@withTransaction CommandResult.NotFound
         if (draft.status != DraftStatus.PENDING) return@withTransaction CommandResult.Conflict
-        val r = postInTransaction(command, details.copy(source = "capture", sourceDraftId = draftId, occurredAt = draft.receivedAt), "draft:$draftId")
+        val r = postInTransaction(command, details.copy(source = "capture", sourceDraftId = draftId, occurredAt = draft.occurredAt.takeIf { details.date.toEpochDay() == draft.epochDay }), "draft:$draftId")
         if (r is CommandResult.Success) db.capture().resolve(draftId, DraftStatus.CONFIRMED)
         r
     }
+
+    /** Two alerts that are the two halves of one transfer. What left beyond what arrived is the fee. */
+    suspend fun confirmTransfer(outId: String, inId: String, from: LedgerAccount, to: LedgerAccount, feeCategoryId: String): CommandResult = try { db.withTransaction {
+        dao.entryByKey("draft:$outId")?.let { return@withTransaction CommandResult.Success(it.id, alreadyApplied = true) }
+        val out = db.capture().draft(outId); val into = db.capture().draft(inId)
+        if (out == null || into == null) return@withTransaction CommandResult.NotFound
+        if (out.status != DraftStatus.PENDING || into.status != DraftStatus.PENDING || out.amountMinor == null || into.amountMinor == null) return@withTransaction CommandResult.Conflict
+        val fee = if (out.amountMinor > into.amountMinor) out.amountMinor - into.amountMinor else out.feeMinor ?: 0
+        val r = confirmDraft(outId, EntryCommand.Transfer(from, to, into.amountMinor, fee, feeCategoryId.takeIf { fee > 0 }), EntryDetails(LocalDate.ofEpochDay(out.epochDay)))
+        if (r is CommandResult.Success) { if (db.capture().link(inId, dao.entry(r.entryId)!!.logicalEventId) != 1) throw Rollback(CommandResult.Conflict) }
+        r
+    } } catch (r: Rollback) { r.result }
+
+    /**
+     * Compares [reportedMinor], as the bank gave it at [at] on [day], with the records at that moment. Anything posted later
+     * stays. A difference is refused unless [adjustReason] says why it should be recorded, and a newer check is never replaced.
+     */
+    suspend fun checkReported(account: LedgerAccount, day: LocalDate, at: Long, reportedMinor: Long, adjustReason: String?, draftId: String?, key: String): CommandResult = try { db.withTransaction {
+        dao.entryByKey(key)?.let { return@withTransaction CommandResult.Success(it.id, alreadyApplied = true) }
+        val last = db.manage().lastCheck(account.id)
+        if (last != null && last.epochDay > day.toEpochDay()) return@withTransaction CommandResult.Dependent
+        val later = db.capture().balanceAt(account.id, day.toEpochDay(), at).later
+        val r = reconcile(account, day, Math.addExact(reportedMinor, later), adjustReason, key)
+        if (r !is CommandResult.Success) throw Rollback(r)
+        draftId?.let { id -> db.capture().draft(id)?.let { d -> db.capture().olderBalancesDone(d.source, d.accountHint, d.receivedAt); db.capture().balanceDone(id); if (d.kind == com.example.hisaabkitaab.domain.capture.AlertKind.BALANCE) db.capture().resolve(id, DraftStatus.CONFIRMED) } }
+        r
+    } } catch (r: Rollback) { r.result }
+
+    /**
+     * Opens an account from a reported balance. With [covered] the balance is the starting point and every waiting alert up to then is
+     * already in it. Without it the account starts from before this payment, which then still has to be recorded once.
+     */
+    suspend fun openFromBalance(name: String, kind: AccountKind, draftId: String, covered: Boolean): CommandResult = try { db.withTransaction {
+        val d = db.capture().draft(draftId) ?: return@withTransaction CommandResult.NotFound
+        val reported = d.balanceMinor?.let { if (kind == AccountKind.CREDIT_CARD) -it else it }
+        if (reported == null || d.balanceDone || d.status == DraftStatus.COVERED || d.status == DraftStatus.IGNORED) return@withTransaction CommandResult.Conflict
+        val before = if (covered) reported else Math.subtractExact(reported, d.effectMinor ?: return@withTransaction CommandResult.Conflict)
+        val day = LocalDate.ofEpochDay(d.epochDay)
+        val r = createAccount(name, kind, before, day)
+        if (r !is CommandResult.Success) throw Rollback(r)
+        d.accountHint?.let { db.manage().setMask(r.entryId, it) }
+        if (covered) { db.capture().cover(d.source, d.accountHint, d.receivedAt); db.capture().balanceDone(d.id)
+            db.manage().addReconciliation(ReconciliationEntity(accountId = r.entryId, epochDay = d.epochDay, balanceMinor = reported, postingCount = db.manage().postingCountAsOf(r.entryId, d.epochDay), createdAt = now())) }
+        r
+    } } catch (r: Rollback) { r.result }
 
     /**
      * Moves several entries to new categories, keeping each earlier version. All of them change or none do.

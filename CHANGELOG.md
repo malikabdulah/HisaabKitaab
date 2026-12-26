@@ -8,6 +8,10 @@
 - Both sides show the difference from the month before, and recent activity is grouped by day.
 - The + in the navigation bar opens into a menu. Expense and Income turn it into a number pad, and the scale shows the result while you type. Nothing is recorded until you tap Add, and Undo takes it back. "More details" opens the full form.
 - New rose colours in the whole app, with one colour for income and one for spending, and the Anek Latin typeface, which is bundled so the app still needs no internet.
+- Alerts: a payment is no longer missed because the message ends with "never share your OTP" or "your complaint will be reviewed". Real codes, payment requests, failed and unfinished payments are still thrown away.
+- Alerts now also give the fee, the date and time, what kind of payment it was and the balance your bank reported. Bank emails can be shared to the app; they are read on the phone and not kept.
+- The review inbox offers likely matches: the same payment from another channel, something you already typed in, the other half of a transfer between your own accounts, cash from an ATM, or the purchase a refund belongs to. Nothing is joined or recorded until you say so, and links can be undone.
+- Balances: start an account from a balance your bank reported, or compare one with your records at that moment. A difference shows what could explain it before offering an adjustment, which never counts as income or spending.
 - Recent transactions say "Today" and "Yesterday".
 - New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
 - SMS apps that list several unread messages together are read one message at a time, and a message shown again is not added twice.

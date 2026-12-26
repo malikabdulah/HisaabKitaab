@@ -33,12 +33,13 @@ class MainActivity : FragmentActivity() {
         // getAction() is safe, but reading an extra unmarshals the whole Bundle. A hostile app can plant an
         // unknown class there, so every extra read is guarded; otherwise the app would crash on launch.
         fun str(key: String): String? = try { i?.getStringExtra(key) } catch (e: RuntimeException) { null }
-        fun text(): CharSequence? = try { i?.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT) } catch (e: RuntimeException) { null }
         when (i?.action) {
             ACTION_REVIEW -> external.value = External(null)
             ACTION_ADD -> external.value = External(null, add = com.example.hisaabkitaab.data.repository.AddType.entries.find { it.name == str(EXTRA_TYPE) })
             ACTION_DUE -> external.value = External(null, due = true)
-            android.content.Intent.ACTION_SEND -> text()?.let { external.value = External(it.take(1000).toString()) }
+            // Read on the phone as plain text. Links, pictures and attachments are never opened.
+            android.content.Intent.ACTION_SEND -> { fun chars(k: String) = try { i.getCharSequenceExtra(k)?.toString() } catch (e: RuntimeException) { null }
+                com.example.hisaabkitaab.domain.capture.SharedText.read(chars(android.content.Intent.EXTRA_TEXT), chars(android.content.Intent.EXTRA_HTML_TEXT))?.let { external.value = External(it) } }
         }
     }
     companion object { const val ACTION_REVIEW = "com.example.hisaabkitaab.REVIEW"; const val ACTION_DUE = "com.example.hisaabkitaab.DUE"
