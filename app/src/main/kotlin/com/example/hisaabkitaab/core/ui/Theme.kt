@@ -63,13 +63,13 @@ private fun TextStyle.ours() = copy(fontFamily = Bricolage)
 private val Type = Typography().run { copy(
     displayLarge.ours(), displayMedium.ours(), displaySmall.ours(), headlineLarge.ours(), headlineMedium.ours(), headlineSmall.ours(),
     titleLarge.ours().copy(fontWeight = FontWeight.Bold), titleMedium.ours().copy(fontWeight = FontWeight.SemiBold), titleSmall.ours(),
-    bodyLarge.ours().copy(letterSpacing = titleLarge.letterSpacing), bodyMedium.ours().copy(letterSpacing = titleLarge.letterSpacing), bodySmall.ours(), labelLarge.ours(), labelMedium.ours(), labelSmall.ours()) }
+    bodyLarge.ours().copy(letterSpacing = titleLarge.letterSpacing), bodyMedium.ours().copy(letterSpacing = titleLarge.letterSpacing), bodySmall.ours(), labelLarge.ours().copy(fontWeight = FontWeight.SemiBold), labelMedium.ours(), labelSmall.ours()) }
 
 @Composable
 fun HisaabTheme(dark: Boolean = isSystemInDarkTheme(), style: DarkStyle = DarkStyle.GLOW, content: @Composable () -> Unit) = CompositionLocalProvider(LocalIsland provides if (dark) island(style) else LightIsland) {
     MaterialTheme(
         colorScheme = if (dark) scheme(style) else Light, typography = Type,
-        shapes = Shapes(medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp)),
+        shapes = Shapes(extraSmall = RoundedCornerShape(14.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp)),
         content = content,
     )
 }

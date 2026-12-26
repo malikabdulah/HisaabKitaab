@@ -55,15 +55,7 @@ class HomeActions(
     val plan: () -> Unit, val inbox: () -> Unit, val month: () -> Unit, val bills: () -> Unit, val people: () -> Unit, val seeAll: (Period) -> Unit, val open: (ActivityRow) -> Unit,
 )
 
-private val Side = 26.dp
-
-/** A figure without "Rs.", which every figure here shares. Screen readers still hear it. */
-@Composable
-private fun Figure(minor: Long, sign: String = "", modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
-    val said = sign + money(minor); val hidden = LocalHideAmounts.current
-    Text(sign + if (hidden) "••••" else com.example.hisaabkitaab.core.money.formatPkr(minor).replace("Rs. ", ""), modifier.semantics { contentDescription = said },
-        color = color, style = MaterialTheme.typography.bodyLarge.merge(Tabular), fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1)
-}
+private val Side = PageSide
 
 @Composable
 fun HomeScreen(vm: LedgerViewModel, o: Overview?, toReview: Period?, budgets: List<BudgetProgress>, pending: Int, plan: PlanView?, due: List<DueItem>, people: List<PersonBalance>, act: HomeActions) {
@@ -89,7 +81,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, toReview: Period?, budgets: Li
             item("recent") { Heading(if (now) stringResource(R.string.recent) else stringResource(R.string.activity_in, o.period.start.format(DateTimeFormatter.ofPattern("MMMM"))), if (o.recent.isEmpty()) null else ({ act.seeAll(o.period) })) }
             if (o.accounts.none { !it.archived }) item("none") { Empty(stringResource(R.string.no_accounts), stringResource(R.string.add_account), act.addAccount) }
             else if (o.recent.isEmpty()) item("none") { Empty(stringResource(R.string.no_activity), stringResource(R.string.add_transaction)) { act.add(AddType.EXPENSE) } }
-            items(o.recent, key = { it.id }) { HomeEntry(it, act.open) }
+            items(o.recent, key = { it.id }) { EntryRow(it, act.open, side = Side) }
             if (soon.isNotEmpty()) {
                 item("soon") { Heading(stringResource(R.string.coming_up)) }
                 items(soon.take(3), key = { "u${it.item.id}${it.dueDay}" }) { Box(Modifier.padding(horizontal = Side)) { DueRow(it, act.bills) } }
@@ -196,8 +188,8 @@ private fun BalanceIsland(o: Overview, now: Boolean, plan: PlanView?, act: HomeA
     }
 }
 
-private fun accountIcon(k: AccountKind) = when (k) { AccountKind.CASH -> Icons.Outlined.Payments; AccountKind.BANK -> Icons.Outlined.AccountBalance; AccountKind.DIGITAL_WALLET -> Icons.Outlined.PhoneAndroid; else -> Icons.Outlined.CreditCard }
-private fun accountColor(k: AccountKind, c: IslandColors) = when (k) { AccountKind.CASH -> c.yellow; AccountKind.BANK -> c.white; AccountKind.DIGITAL_WALLET -> c.lilac; else -> c.peach }
+fun accountIcon(k: AccountKind) = when (k) { AccountKind.CASH -> Icons.Outlined.Payments; AccountKind.BANK -> Icons.Outlined.AccountBalance; AccountKind.DIGITAL_WALLET -> Icons.Outlined.PhoneAndroid; else -> Icons.Outlined.CreditCard }
+fun accountColor(k: AccountKind, c: IslandColors) = when (k) { AccountKind.CASH -> c.yellow; AccountKind.BANK -> c.white; AccountKind.DIGITAL_WALLET -> c.lilac; else -> c.peach }
 
 @Composable
 private fun Pill(text: String, icon: ImageVector, color: Color, modifier: Modifier, onClick: () -> Unit) {
@@ -248,8 +240,9 @@ private fun PlainRow(title: String, detail: String, minor: Long, onClick: () -> 
     Figure(minor)
 }
 
+/** [showDate] is off where a heading names the day. On an account's own page its name is not repeated and the direction is shown. */
 @Composable
-private fun HomeEntry(r: ActivityRow, onOpen: (ActivityRow) -> Unit) {
+fun EntryRow(r: ActivityRow, onOpen: (ActivityRow) -> Unit, showDate: Boolean = true, withinAccount: String? = null, side: androidx.compose.ui.unit.Dp = 0.dp) {
     val c = LocalIsland.current; val type = typeLabel(r.type); val title = r.title.ifBlank { r.categoryName ?: type }
     val moneyIn = r.type == EntryType.INCOME || r.type == EntryType.REFUND
     val (color, icon) = when (r.type) {
@@ -268,14 +261,14 @@ private fun HomeEntry(r: ActivityRow, onOpen: (ActivityRow) -> Unit) {
     val via = when {
         route != null -> stringResource(R.string.a_to_b, route[0], route[1])
         r.type == EntryType.PAID_FOR_USER && r.people != null -> stringResource(R.string.paid_by_x, r.people)
-        else -> listOfNotNull(type.takeIf { it != title && r.type != EntryType.EXPENSE }, r.people, r.accountNames).joinToString(", ").ifEmpty { null }
+        else -> listOfNotNull(type.takeIf { it != title && r.type != EntryType.EXPENSE }, r.people, r.accountNames.takeIf { it != withinAccount }).joinToString(", ").ifEmpty { null }
     }
-    Row(Modifier.fillMaxWidth().clickableRow { onOpen(r) }.heightIn(min = 62.dp).padding(horizontal = Side, vertical = 7.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickableRow { onOpen(r) }.heightIn(min = 62.dp).padding(horizontal = side, vertical = 7.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Stone(color, icon, 46.dp, if (color == c.land) c.onLand else c.ink)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(day, via).joinToString(", "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Text(listOfNotNull(day.takeIf { showDate }, via).joinToString(", ").replaceFirstChar { it.uppercase() }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
-        Figure(r.amountMinor, if (moneyIn) "+" else if (sign == "+") "+" else "", color = if (moneyIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        Figure(r.amountMinor, if (withinAccount != null || sign == "+") sign else "", color = if (moneyIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
     }
 }

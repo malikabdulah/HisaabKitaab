@@ -1,5 +1,7 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.ui.text.font.FontWeight
+import com.example.hisaabkitaab.core.ui.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -60,7 +62,7 @@ internal fun SubScreen(title: String, back: () -> Unit, snack: SnackbarHostState
     BackHandler(onBack = back)
     // Keeps the box being typed in above the keyboard.
     Scaffold(Modifier.imePadding(), topBar = { TopAppBar({ Text(title, Modifier.semantics { heading() }) }, navigationIcon = {
-        IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { snack?.let { SnackbarHost(it) } }, content = content)
+        IconButton(back, Modifier.padding(start = 8.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { snack?.let { SnackbarHost(it) } }, content = content)
 }
 
 @Composable
@@ -88,19 +90,16 @@ fun AccountScreen(vm: LedgerViewModel, a: AccountBalance, pendingDrafts: Int, sn
     var checking by rememberSaveable { mutableStateOf(false) }
     val card = a.kind == AccountKind.CREDIT_CARD
     SubScreen(a.name, back, snack) { inner ->
-        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                Text(stringResource(if (card) (if (a.balanceMinor > 0) R.string.prepaid else R.string.owed) else R.string.recorded_balance), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(money(if (card) Math.abs(a.balanceMinor) else a.balanceMinor), style = MaterialTheme.typography.headlineMedium.merge(Tabular))
+        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { PageIsland(accountColor(a.kind, LocalIsland.current)) {
+                Text(stringResource(if (card) (if (a.balanceMinor > 0) R.string.prepaid else R.string.owed) else R.string.recorded_balance), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                BigFigure(money(if (card) Math.abs(a.balanceMinor) else a.balanceMinor))
                 Text(reconciliationText(checks[a.id]), style = MaterialTheme.typography.bodyMedium)
-                if (a.archived) Text(stringResource(R.string.archived_account), color = MaterialTheme.colorScheme.error)
-            }
+                if (a.archived) Text(stringResource(R.string.archived_account), fontWeight = FontWeight.Bold)
+            } }
             item {
-                if (!a.archived) Button({ checking = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.check_balance)) }
-                Row {
-                    TextButton({ renaming = true }) { Text(stringResource(R.string.rename)) }
-                    TextButton({ if (a.archived) vm.setArchived(a.id, false) else archiving = true }) { Text(stringResource(if (a.archived) R.string.unarchive else R.string.archive)) }
-                }
+                if (!a.archived) MainButton(stringResource(R.string.check_balance)) { checking = true }
+                ActionGrid(listOf(Act(stringResource(R.string.rename)) { renaming = true }, Act(stringResource(if (a.archived) R.string.unarchive else R.string.archive)) { if (a.archived) vm.setArchived(a.id, false) else archiving = true }), Modifier.padding(top = 10.dp))
                 SectionTitle(stringResource(R.string.activity))
             }
             if (rows?.isEmpty() == true) item { Empty(stringResource(R.string.no_activity)) }

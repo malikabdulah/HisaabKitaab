@@ -1,5 +1,9 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.Icons
+import com.example.hisaabkitaab.core.ui.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,13 +43,12 @@ private fun AmountField(value: String, label: Int, error: Boolean, onChange: (St
     prefix = { Text("Rs. ") }, singleLine = true, isError = error, supportingText = if (error) ({ Text(amountProblem(value) ?: stringResource(R.string.err_amount_invalid)) }) else null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
 
 @Composable
-fun FundRow(f: FundBalance, onClick: () -> Unit) = Column(Modifier.fillMaxWidth().clickableRow(onClick).padding(vertical = 10.dp), Arrangement.spacedBy(6.dp)) {
-    LabelledAmount(f.name, money(f.balanceMinor))
-    if (f.archived) Text(stringResource(R.string.archived), style = MaterialTheme.typography.bodyMedium)
-    else if (f.kind == FundKind.HELD) Text(stringResource(R.string.held_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    f.targetMinor?.let { t ->
-        LinearProgressIndicator({ (f.balanceMinor.toFloat() / t).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(6.dp), drawStopIndicator = {})
-        Text(stringResource(R.string.fund_target, money(t)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun FundRow(f: FundBalance, onClick: () -> Unit) {
+    val c = LocalIsland.current
+    val detail = if (f.archived) stringResource(R.string.archived) else listOfNotNull(if (f.kind == FundKind.HELD) stringResource(R.string.held_label) else null, f.targetMinor?.let { stringResource(R.string.fund_target, money(it)) }).joinToString(", ")
+    Column(Modifier.fillMaxWidth()) {
+        StoneRow({ Stone(if (f.kind == FundKind.HELD) c.peach else c.land, Icons.Outlined.Savings, 46.dp, if (f.kind == FundKind.HELD) c.ink else c.onLand) }, f.name, detail, onClick) { Figure(f.balanceMinor) }
+        f.targetMinor?.let { t -> Meter((f.balanceMinor.toFloat() / t), modifier = Modifier.padding(start = 60.dp, bottom = 8.dp)) }
     }
 }
 
@@ -81,34 +84,32 @@ fun FundScreen(vm: LedgerViewModel, f: FundBalance, all: List<FundBalance>, free
     var editing by remember { mutableStateOf(false) }
     val others = all.filter { it.id != f.id && it.kind == FundKind.PERSONAL && !it.archived }
     SubScreen(f.name, back, snack) { inner ->
-        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                Text(money(f.balanceMinor), style = MaterialTheme.typography.headlineMedium.merge(Tabular))
+        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { PageIsland(if (f.kind == FundKind.HELD) LocalIsland.current.peach else LocalIsland.current.land) {
+                BigFigure(money(f.balanceMinor))
+                f.targetMinor?.let { Text(stringResource(R.string.fund_target, money(it)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium) }
                 Text(stringResource(if (f.kind == FundKind.HELD) R.string.fund_held_help else R.string.funds_note), style = MaterialTheme.typography.bodyMedium)
-                f.targetMinor?.let { Text(stringResource(R.string.fund_target, money(it)), style = MaterialTheme.typography.bodyMedium) }
-            }
+            } }
             if (!f.archived) item {
-                if (f.kind == FundKind.PERSONAL) {
-                    Button({ action = FundAction.ADD }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_aside)) }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton({ onAdd(AddPreset(AddType.EXPENSE, f.id)) }, enabled = f.balanceMinor > 0) { Text(stringResource(R.string.spend_from)) }
-                        OutlinedButton({ action = FundAction.TAKE }, enabled = f.balanceMinor > 0) { Text(stringResource(R.string.take_out)) }
-                        if (others.isNotEmpty()) OutlinedButton({ action = FundAction.MOVE }, enabled = f.balanceMinor > 0) { Text(stringResource(R.string.move)) }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { val some = f.balanceMinor > 0
+                    if (f.kind == FundKind.PERSONAL) {
+                        MainButton(stringResource(R.string.set_aside)) { action = FundAction.ADD }
+                        ActionGrid(listOf(Act(stringResource(R.string.spend_from), some) { onAdd(AddPreset(AddType.EXPENSE, f.id)) }, Act(stringResource(R.string.take_out), some) { action = FundAction.TAKE }) +
+                            (if (others.isNotEmpty()) listOf(Act(stringResource(R.string.move), some) { action = FundAction.MOVE }) else emptyList()))
+                    } else {
+                        MainButton(stringResource(R.string.held_received)) { onAdd(AddPreset(AddType.INCOME, f.id)) }
+                        ActionGrid(listOf(Act(stringResource(R.string.held_spent), some) { onAdd(AddPreset(AddType.EXPENSE, f.id)) }))
                     }
-                } else Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                    Button({ onAdd(AddPreset(AddType.INCOME, f.id)) }) { Text(stringResource(R.string.held_received)) }
-                    OutlinedButton({ onAdd(AddPreset(AddType.EXPENSE, f.id)) }, enabled = f.balanceMinor > 0) { Text(stringResource(R.string.held_spent)) }
                 }
             }
-            item { Row {
-                TextButton({ editing = true }) { Text(stringResource(R.string.edit)) }
-                if (f.archived || f.balanceMinor == 0L) TextButton({ vm.archiveFund(f.id, !f.archived) }) { Text(stringResource(if (f.archived) R.string.unarchive else R.string.archive)) }
-            } }
+            item { ActionGrid(listOf(Act(stringResource(R.string.edit)) { editing = true }) + (if (f.archived || f.balanceMinor == 0L) listOf(Act(stringResource(if (f.archived) R.string.unarchive else R.string.archive)) { vm.archiveFund(f.id, !f.archived) }) else emptyList())) }
             if (allocations.isNotEmpty()) item { SectionTitle(stringResource(R.string.set_aside_history)) }
             items(allocations, key = { it.id }) { a ->
-                Row(Modifier.padding(vertical = 6.dp)) {
-                    Column(Modifier.weight(1f)) { Text(stringResource(if (a.moveId != null) R.string.moved else if (a.amountMinor > 0) R.string.was_set_aside else R.string.was_taken_out)); Text(shortDate(a.epochDay), style = MaterialTheme.typography.bodySmall) }
-                    Text((if (a.amountMinor < 0) "−" else "+") + money(Math.abs(a.amountMinor)), style = MaterialTheme.typography.bodyLarge.merge(Tabular))
+                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), Arrangement.spacedBy(14.dp), androidx.compose.ui.Alignment.CenterVertically) { val c = LocalIsland.current
+                    Stone(if (a.amountMinor < 0) c.peach else c.land, Icons.Outlined.Savings, 46.dp, if (a.amountMinor < 0) c.ink else c.onLand)
+                    Column(Modifier.weight(1f)) { Text(stringResource(if (a.moveId != null) R.string.moved else if (a.amountMinor > 0) R.string.was_set_aside else R.string.was_taken_out), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                        Text(shortDate(a.epochDay), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Figure(Math.abs(a.amountMinor), if (a.amountMinor < 0) "−" else "+")
                 }
             }
             if (rows.isNotEmpty()) item { SectionTitle(stringResource(R.string.activity)) }
@@ -148,7 +149,7 @@ private fun FundAmountDialog(vm: LedgerViewModel, f: FundBalance, act: FundActio
 }
 
 @Composable
-fun PlanCard(p: PlanView, onClick: () -> Unit) = Card(onClick, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), border = CardDefaults.outlinedCardBorder()) {
+fun PlanCard(p: PlanView, onClick: () -> Unit) = Card(onClick, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
         Row {
             Column(Modifier.weight(1f)) { Text(stringResource(R.string.available_to_spend), color = MaterialTheme.colorScheme.onSurfaceVariant); Text(money(p.plan.available), style = MaterialTheme.typography.titleMedium.merge(Tabular)) }
@@ -167,7 +168,7 @@ fun PlanScreen(vm: LedgerViewModel, p: PlanView, onRegular: () -> Unit, back: ()
     val parsed = if (extra.isBlank()) 0L else (Money.parse(extra) as? Money.ParseResult.Ok)?.minor
     @Composable fun line(label: Int, v: Long, minus: Boolean = true) = LabelledAmount(stringResource(label), (if (minus) "− " else "") + money(v))
     SubScreen(stringResource(R.string.available_to_spend), back) { inner ->
-        Column(Modifier.padding(inner).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(inner).verticalScroll(rememberScrollState()).padding(horizontal = PageSide, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
             line(R.string.recorded_balance, p.inputs.liquid, false)
             line(R.string.plan_funds, p.inputs.personalFunds); line(R.string.plan_held, p.inputs.heldForOthers); line(R.string.plan_cards, p.inputs.cardOwed)
             if (p.setting.includeOwed) line(R.string.plan_owed, p.inputs.owedToPeople)

@@ -113,7 +113,7 @@
     <string name="cancel">Cancel</string>
     <string name="budget_progress">%1$s of %2$s</string>
     <string name="budget_left">%1$s left</string>
-    <string name="budget_over">%1$s over your chosen budget</string>
+    <string name="budget_over">%1$s over</string>
     <string name="budget_note">Category budgets include their subcategories. Budgets are tracked separately and never added together.</string>
     <string name="privacy">Privacy</string>
     <string name="app_lock">App lock</string>
@@ -528,4 +528,5 @@
     <string name="dark_orchid">Orchid</string>
     <string name="dark_sunset">Sunset</string>
     <string name="dark_black">True black</string>
+    <string name="you_have">You have</string>
 </resources>

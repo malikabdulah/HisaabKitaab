@@ -131,7 +131,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     val initially = rememberSaveable { filled }
     FormSheet(filled != initially && !saving, onDismiss) {
         LaunchedEffect(Unit) { if (edit == null && draft?.amountMinor == null && preset?.due == null) focus.requestFocus() }
-        Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
+        Column(Modifier.padding(horizontal = PageSide).imePadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
             if (edit != null) Text(stringResource(R.string.edit_transaction), style = MaterialTheme.typography.titleLarge)
             // A due date fixes the type, so it cannot be settled by something unrelated.
@@ -141,13 +141,13 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                     SegmentedButton(type == t, { type = t; chosenCategory = null }, SegmentedButtonDefaults.itemShape(i, AddType.entries.size)) { Text(addTypeLabel(t)) }
                 }
             }
-            if (edit == null && preset?.due == null) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+            if (edit == null && preset?.due == null) Row(Modifier.bleed().horizontalScroll(rememberScrollState()).padding(horizontal = PageSide), Arrangement.spacedBy(8.dp)) {
                 // For a captured alert, only offer types that fit the direction the money moved.
                 MoreKind.entries.filter { draft == null || draft.direction == null || it != MoreKind.PAID_FOR_ME && it.moneyIn == (draft.direction == Direction.CREDIT) }
                     .forEach { k -> AssistChip({ onMore(k) }, { Text(stringResource(k.label)) }) }
             }
             val invalid = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
-            OutlinedTextField(amount, { amount = it.take(24) }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text(stringResource(R.string.amount)) },
+            OutlinedTextField(amount, { amount = it.take(24) }, Modifier.fillMaxWidth().focusRequester(focus), textStyle = MaterialTheme.typography.headlineMedium.merge(Tabular).copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), label = { Text(stringResource(R.string.amount)) },
                 prefix = { Text("Rs. ") }, singleLine = true, isError = invalid != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 supportingText = invalid?.let { { Text(stringResource(amountError(it.reason))) } })
             Picker(stringResource(when (type) { AddType.EXPENSE -> R.string.paid_from; AddType.INCOME -> R.string.received_in; else -> R.string.from_account }),
@@ -203,7 +203,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                         if (r is CommandResult.Success) onSaved(r.entryId) else error = failure(r)
                     }
                 }
-            }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save)) }
+            }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp), enabled = !saving) { Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium) }
         }
     }
 }

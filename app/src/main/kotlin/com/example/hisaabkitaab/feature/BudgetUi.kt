@@ -12,15 +12,17 @@ import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.core.money.Money
 import com.example.hisaabkitaab.data.local.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BudgetRow(b: BudgetProgress, onClick: () -> Unit) {
-    val left = b.limitMinor - b.spentMinor
+    val left = b.limitMinor - b.spentMinor; val c = MaterialTheme.colorScheme; val tone = if (left < 0) c.error else c.onSurfaceVariant
     Column(Modifier.fillMaxWidth().clickableRow(onClick).padding(vertical = 8.dp), Arrangement.spacedBy(6.dp)) {
-        LabelledAmount(b.name ?: stringResource(R.string.overall_spending), stringResource(R.string.budget_progress, money(b.spentMinor), money(b.limitMinor)))
-        LinearProgressIndicator({ (b.spentMinor.toFloat() / b.limitMinor).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(8.dp),
-            color = if (left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, drawStopIndicator = {})
-        Text(stringResource(if (left < 0) R.string.budget_over else R.string.budget_left, money(Math.abs(left))), style = MaterialTheme.typography.bodyMedium,
-            color = if (left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(b.name ?: stringResource(R.string.overall_spending), style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Meter(b.spentMinor.toFloat() / b.limitMinor, if (left < 0) c.error else c.primary)
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.budget_progress, money(b.spentMinor), money(b.limitMinor)), style = MaterialTheme.typography.bodyMedium.merge(Tabular), color = c.onSurfaceVariant)
+            Text(stringResource(if (left < 0) R.string.budget_over else R.string.budget_left, money(Math.abs(left))), style = MaterialTheme.typography.bodyMedium.merge(Tabular), color = tone, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        }
     }
 }
 

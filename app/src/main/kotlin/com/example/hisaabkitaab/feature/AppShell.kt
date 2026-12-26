@@ -138,12 +138,12 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     } else {
         Scaffold(
             // Home carries its own month and settings row.
-            topBar = { if (tab != Tab.HOME || reviewing) TopAppBar({ Text(stringResource(if (reviewing) R.string.review_inbox else if (tab == Tab.HOME) R.string.app_name else tab.label), Modifier.semantics { heading() }) }, actions = {
+            topBar = { if (tab != Tab.HOME || reviewing) TopAppBar({ Text(stringResource(if (reviewing) R.string.review_inbox else if (tab == Tab.HOME) R.string.app_name else tab.label), Modifier.padding(start = 8.dp).semantics { heading() }, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) }, actions = {
                 IconButton({ reviewing = true }) { BadgedBox({ if (!drafts.isNullOrEmpty()) CompactText { Badge { Text("${drafts?.size}") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
-                IconButton({ settings = true }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+                IconButton({ settings = true }, Modifier.padding(end = 8.dp)) { Icon(Icons.Outlined.Tune, stringResource(R.string.settings)) }
             }) },
             snackbarHost = { SnackbarHost(snack) },
-            floatingActionButton = { if (tab != Tab.HOME && !reviewing) ExtendedFloatingActionButton({ Text(stringResource(R.string.add)) }, { Icon(Icons.Outlined.Add, stringResource(R.string.add)) }, { add() }, containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer) },
+            floatingActionButton = { if (tab != Tab.HOME && !reviewing) FloatingActionButton({ add() }, Modifier.size(64.dp), shape = com.example.hisaabkitaab.core.ui.StoneShape, containerColor = com.example.hisaabkitaab.core.ui.LocalIsland.current.yellow, contentColor = com.example.hisaabkitaab.core.ui.LocalIsland.current.ink, elevation = FloatingActionButtonDefaults.loweredElevation()) { Icon(Icons.Outlined.Add, stringResource(R.string.add), Modifier.size(30.dp)) } },
             bottomBar = {
                 NavigationBar {
                     @Composable fun item(t: Tab, icon: androidx.compose.ui.graphics.vector.ImageVector) = this@NavigationBar.run {
@@ -193,7 +193,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     if (addingFund) FundEditor(vm, null) { addingFund = false }
     if (budgetEditor.first) BudgetDialog(vm, categories, budgetEditor.second) { budgetEditor = false to null }
     if (addingAccount) ModalBottomSheet({ addingAccount = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        AccountForm(vm, { addingAccount = false }, Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp))
+        AccountForm(vm, { addingAccount = false }, Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = PageSide).padding(bottom = 24.dp))
     }
     editing?.let { e -> AddSheet(vm, accounts, allCategories.filter { !it.archived || it.id == e.categoryId || it.id == e.feeCategoryId }, null, e, funds, null, emptyList(), events, eventLinks[e.logicalEventId], {}, { editing = null }) {
         editing = null; scope.launch { snack.say(res.getString(R.string.updated)) } } }

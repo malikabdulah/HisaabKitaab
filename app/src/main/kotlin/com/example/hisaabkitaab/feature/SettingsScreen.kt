@@ -1,5 +1,10 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.outlined.*
+import com.example.hisaabkitaab.core.ui.Stone
+import com.example.hisaabkitaab.core.ui.LocalIsland
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,9 +54,28 @@ fun LockScreen(unlock: () -> Unit) = Surface(Modifier.fillMaxSize()) {
 }
 
 @Composable
-internal fun SettingRow(title: Int, help: Int, enabled: Boolean = true, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) = ListItem(
-    { Text(stringResource(title)) }, Modifier.then(if (enabled) Modifier.clickableRow(onClick) else Modifier),
-    supportingContent = { Text(stringResource(help)) }, trailingContent = trailing, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
+internal fun SettingRow(title: Int, help: Int, enabled: Boolean = true, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) {
+    val (color, icon) = settingStone(title); val quiet = if (enabled) 1f else .5f
+    Row(Modifier.fillMaxWidth().then(if (enabled) Modifier.clickableRow(onClick) else Modifier).heightIn(min = 64.dp).padding(horizontal = PageSide, vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Stone(color.copy(alpha = quiet), icon, 46.dp, LocalIsland.current.ink)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = LocalContentColor.current.copy(alpha = if (enabled) 1f else .7f))
+            Text(stringResource(help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        trailing?.invoke()
+    }
+}
+
+/** Colour follows what a setting is about: privacy, your records, alerts, or files. Deleting stands apart in coral. */
+@Composable
+private fun settingStone(title: Int): Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.vector.ImageVector> { val c = LocalIsland.current; return when (title) {
+    R.string.hide_amounts -> c.blue to Icons.Outlined.VisibilityOff; R.string.widget_amounts -> c.blue to Icons.Outlined.Widgets; R.string.app_lock -> c.blue to Icons.Outlined.Lock
+    R.string.categories -> c.yellow to Icons.Outlined.Category; R.string.regular -> c.yellow to Icons.Outlined.EventRepeat; R.string.rules -> c.yellow to Icons.Outlined.AutoFixHigh
+    R.string.import_csv -> c.white to Icons.Outlined.FileOpen; R.string.export_csv -> c.white to Icons.Outlined.TableView; R.string.backup -> c.white to Icons.Outlined.Backup; R.string.restore -> c.white to Icons.Outlined.SettingsBackupRestore
+    R.string.delete_all -> c.coral to Icons.Outlined.DeleteForever
+    R.string.capture_apps -> c.lilac to Icons.Outlined.Apps; R.string.capture_senders -> c.lilac to Icons.Outlined.Sms; R.string.capture_access -> c.lilac to Icons.Outlined.Key
+    else -> c.lilac to Icons.Outlined.Notifications
+} }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,18 +102,18 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
         snack.showSnackbar(if (m.arg != null) res.getString(m.text, m.arg) else res.getString(m.text)); vm.message.value = null } }
 
     Scaffold(topBar = { TopAppBar({ Text(csv?.let { stringResource(R.string.import_title, it.rows.size) } ?: stringResource(R.string.settings)) },
-        navigationIcon = { IconButton(leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { SnackbarHost(snack) }) { inner ->
+        navigationIcon = { IconButton(leave, Modifier.padding(start = 8.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(Modifier.padding(inner).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             val file = csv
             if (file != null) { ImportForm(vm, file, accounts, categories, busy); return@Column }
             imported?.let { r ->
-                Card(Modifier.fillMaxWidth().padding(16.dp)) { Column(Modifier.padding(16.dp)) {
+                Card(Modifier.fillMaxWidth().padding(horizontal = PageSide, vertical = 12.dp)) { Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.import_done, r.added, r.present, r.invalid))
                     if (r.added > 0) TextButton({ vm.undoImport(r.batchId) }, enabled = !busy) { Text(stringResource(R.string.import_undo)) }
                 } }
             }
-            Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = PageSide), Arrangement.spacedBy(12.dp)) {
                 val theme by prefs.theme.collectAsStateWithLifecycle()
                 val startDay by prefs.startDay.collectAsStateWithLifecycle()
                 SectionTitle(stringResource(R.string.preferences))
@@ -105,15 +129,15 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
             SettingRow(R.string.categories, R.string.categories_help, onClick = onCategories)
             SettingRow(R.string.regular, R.string.regular_help, onClick = onRegular)
             SettingRow(R.string.rules, R.string.rules_help, onClick = onRules)
-            Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.privacy)) }
+            Box(Modifier.padding(horizontal = PageSide)) { SectionTitle(stringResource(R.string.privacy)) }
             val canLock = remember { lock.available() } || locked
             SettingRow(R.string.app_lock, if (canLock) R.string.app_lock_help else R.string.app_lock_unavailable, canLock,
                 { Switch(locked, null, enabled = canLock) }) { lock.setEnabled(activity, !locked) }
             if (com.example.hisaabkitaab.BuildConfig.CAPTURE) {
-                Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.capture_section)) }
+                Box(Modifier.padding(horizontal = PageSide)) { SectionTitle(stringResource(R.string.capture_section)) }
                 CaptureSection(capture)
             }
-            Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.your_data)) }
+            Box(Modifier.padding(horizontal = PageSide)) { SectionTitle(stringResource(R.string.your_data)) }
             SettingRow(R.string.import_csv, if (accounts.isEmpty()) R.string.needs_account else R.string.import_help, !busy && accounts.isNotEmpty()) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
             SettingRow(R.string.export_csv, R.string.export_help, !busy) { protect { export.launch("hisaab-kitaab-${LocalDate.now()}.csv") } }
             SettingRow(R.string.backup, R.string.backup_help, !busy) { protect { passphraseFor = true } }

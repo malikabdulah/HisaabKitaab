@@ -51,10 +51,10 @@ private fun reasonText(r: ReviewReason) = when (r) {
 
 @Composable
 fun ReviewScreen(drafts: List<CaptureDraftEntity>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, onSettle: (CaptureDraftEntity, PersonBalance) -> Unit, due: List<DueItem>, onDue: (CaptureDraftEntity, DueItem) -> Unit, onReview: (CaptureDraftEntity) -> Unit, onIgnore: (CaptureDraftEntity) -> Unit, onPaste: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (drafts.isEmpty()) item { Empty(stringResource(R.string.review_empty)) }
         items(drafts, key = { it.id }) { d ->
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), border = CardDefaults.outlinedCardBorder()) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(when (d.direction) { Direction.DEBIT -> R.string.debit_detected; Direction.CREDIT -> R.string.credit_detected; null -> R.string.movement_detected }), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(d.amountMinor?.let { money(it) } ?: stringResource(R.string.amount_unknown), style = MaterialTheme.typography.titleLarge.merge(Tabular))

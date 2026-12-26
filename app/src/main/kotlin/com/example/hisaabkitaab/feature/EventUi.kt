@@ -1,5 +1,9 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
+import com.example.hisaabkitaab.core.ui.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,15 +24,14 @@ import java.time.LocalDate
 import java.util.UUID
 
 @Composable private fun Line(label: String, value: String, bold: Boolean = false) = Row(Modifier.fillMaxWidth()) {
-    Text(label, Modifier.weight(1f), fontWeight = if (bold) FontWeight.SemiBold else null); Text(value, style = MaterialTheme.typography.bodyLarge.merge(Tabular), fontWeight = if (bold) FontWeight.SemiBold else null) }
+    Text(label, Modifier.weight(1f), fontWeight = if (bold) FontWeight.Bold else null); Text(value, style = MaterialTheme.typography.bodyLarge.merge(Tabular), fontWeight = if (bold) FontWeight.Bold else null) }
 
 @Composable fun eventDates(e: EventTotal): String? = when {
     e.startDay != null && e.endDay != null -> "${shortDate(e.startDay)} – ${shortDate(e.endDay)}"; e.startDay != null -> shortDate(e.startDay); else -> null }
 
 @Composable
-fun EventRow(e: EventTotal, onClick: () -> Unit) = FlatRow(onClick, { Text(e.name) },
-    supporting = { Text(listOfNotNull(if (e.archived) stringResource(R.string.archived) else null, eventDates(e), pluralStringResource(R.plurals.event_entries, e.entries, e.entries)).joinToString(" · ")) },
-    trailing = { Text(money(e.personal), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) })
+fun EventRow(e: EventTotal, onClick: () -> Unit) = StoneRow({ Stone(LocalIsland.current.lilac, Icons.Outlined.Celebration, 46.dp, LocalIsland.current.ink) }, e.name,
+    listOfNotNull(if (e.archived) stringResource(R.string.archived) else null, eventDates(e), pluralStringResource(R.plurals.event_entries, e.entries, e.entries)).joinToString(", "), onClick) { Figure(e.personal) }
 
 @Composable
 fun EventEditor(vm: LedgerViewModel, e: EventTotal?, close: () -> Unit) {
@@ -60,16 +63,15 @@ fun EventScreen(vm: LedgerViewModel, e: EventTotal, snack: SnackbarHostState, ba
     var deleting by remember { mutableStateOf(false) }
     if (choosing) return EventPicker(vm, e) { choosing = false }
     SubScreen(e.name, back, snack) { inner ->
-        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             eventDatesItem(e)
-            item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Line(stringResource(R.string.event_personal), money(e.personal), true); Line(stringResource(R.string.event_paid), money(e.paid))
+            item { PageIsland(LocalIsland.current.lilac) {
+                Text(stringResource(R.string.event_personal), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium); BigFigure(money(e.personal)); Line(stringResource(R.string.event_paid), money(e.paid))
                 if (e.shared != 0L) Line(stringResource(R.string.event_shared), money(e.shared))
-                Text(stringResource(R.string.event_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.event_note), style = MaterialTheme.typography.bodyMedium)
             } }
-            if (!e.archived) item { Button({ choosing = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.choose_transactions)) } }
-            item { Row { TextButton({ editing = true }) { Text(stringResource(R.string.edit)) }; TextButton({ vm.archiveEvent(e.id, !e.archived) }) { Text(stringResource(if (e.archived) R.string.unarchive else R.string.archive)) }
-                TextButton({ deleting = true }) { Text(stringResource(R.string.delete)) } } }
+            if (!e.archived) item { MainButton(stringResource(R.string.choose_transactions)) { choosing = true } }
+            item { ActionGrid(listOf(Act(stringResource(R.string.edit)) { editing = true }, Act(stringResource(if (e.archived) R.string.unarchive else R.string.archive)) { vm.archiveEvent(e.id, !e.archived) }, Act(stringResource(R.string.delete)) { deleting = true })) }
             if (categories.isNotEmpty()) item { SectionTitle(stringResource(R.string.spending_by_category)) }
             items(categories, key = { "c" + it.categoryId }) { Line(it.name, money(it.totalMinor)) }
             if (rows.isNotEmpty()) item { SectionTitle(stringResource(R.string.activity)) }
@@ -130,30 +132,32 @@ data class MonthReview(
 private fun Compare(label: Int, now: Long, before: Long, show: Boolean) = Column {
     Line(stringResource(label), money(now), true)
     if (show) Text(when { now == before -> stringResource(R.string.same_as_before); now > before -> stringResource(R.string.more_than_before, money(now - before)); else -> stringResource(R.string.less_than_before, money(before - now)) },
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
 fun MonthReviewScreen(vm: LedgerViewModel, r: MonthReview, back: () -> Unit, onReviewInbox: () -> Unit, onAccount: (String) -> Unit, onRegular: () -> Unit) {
     SubScreen(stringResource(R.string.monthly_review), back) { inner ->
-        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { val months by vm.months.collectAsStateWithLifecycle(); PeriodPicker(r.period, months.filter { it.start <= LocalDate.now() }) { vm.period.value = it } }
-            item { Compare(R.string.income, r.totals.income, r.previous.income, r.hasPrevious) }
-            item { Compare(R.string.personal_spending, r.totals.spending, r.previous.spending, r.hasPrevious) }
-            item { Line(stringResource(R.string.cash_in), money(r.totals.inflow)); Line(stringResource(R.string.cash_out), money(r.totals.outflow)) }
-            items(r.budgetsOver, key = { "b" + it.scope }) { b -> Text(stringResource(R.string.review_over, b.name ?: stringResource(R.string.overall_spending), money(b.spentMinor - b.limitMinor))) }
+            item { PageIsland(LocalIsland.current.blue) {
+                Compare(R.string.personal_spending, r.totals.spending, r.previous.spending, r.hasPrevious); Compare(R.string.income, r.totals.income, r.previous.income, r.hasPrevious)
+                Spacer(Modifier.height(4.dp)); Line(stringResource(R.string.cash_in), money(r.totals.inflow)); Line(stringResource(R.string.cash_out), money(r.totals.outflow))
+            } }
+            items(r.budgetsOver, key = { "b" + it.scope }) { b -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), androidx.compose.ui.Alignment.CenterVertically) { val c = LocalIsland.current
+                Stone(c.coral, Icons.Outlined.PriorityHigh, 46.dp, c.ink); Text(stringResource(R.string.review_over, b.name ?: stringResource(R.string.overall_spending), money(b.spentMinor - b.limitMinor)), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold) } }
             item { SectionTitle(stringResource(R.string.before_closing)) }
             if (r.pendingDrafts == 0 && r.uncheckedAccounts.isEmpty() && r.unpaidBills == 0) item { Text(stringResource(R.string.nothing_left), color = MaterialTheme.colorScheme.primary) }
-            if (r.pendingDrafts > 0) item { OutlinedButton(onReviewInbox, Modifier.fillMaxWidth()) { Text(pluralStringResource(R.plurals.pending_review, r.pendingDrafts, r.pendingDrafts)) } }
-            if (r.unpaidBills > 0) item { OutlinedButton(onRegular, Modifier.fillMaxWidth()) { Text(pluralStringResource(R.plurals.bills_open, r.unpaidBills, r.unpaidBills)) } }
-            items(r.uncheckedAccounts, key = { "a" + it.id }) { a -> OutlinedButton({ onAccount(a.id) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.check_account, a.name)) } }
+            if (r.pendingDrafts > 0) item { StoneRow({ Stone(LocalIsland.current.coral, Icons.Outlined.Inbox, 46.dp, LocalIsland.current.ink) }, pluralStringResource(R.plurals.pending_review, r.pendingDrafts, r.pendingDrafts), null, onReviewInbox) }
+            if (r.unpaidBills > 0) item { StoneRow({ Stone(LocalIsland.current.white, Icons.AutoMirrored.Outlined.ReceiptLong, 46.dp, LocalIsland.current.ink) }, pluralStringResource(R.plurals.bills_open, r.unpaidBills, r.unpaidBills), null, onRegular) }
+            items(r.uncheckedAccounts, key = { "a" + it.id }) { a -> val c = LocalIsland.current; StoneRow({ Stone(accountColor(a.kind, c), accountIcon(a.kind), 46.dp, c.ink) }, stringResource(R.string.check_account, a.name), null, { onAccount(a.id) }) }
             item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 r.lastClose?.let { c ->
                     Text(stringResource(R.string.closed_on, shortDate(java.time.Instant.ofEpochMilli(c.closedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay())), style = MaterialTheme.typography.titleMedium)
                     if (r.changedSinceClose) Text(stringResource(R.string.changed_since, money(c.income), money(c.spending)), color = MaterialTheme.colorScheme.error)
                 }
                 if (!r.ended) Text(stringResource(R.string.not_ended, shortDate(r.period.endExclusive.toEpochDay() - 1)))
-                else if (r.lastClose == null || r.changedSinceClose) Button({ vm.closeMonth(r.period) }, Modifier.fillMaxWidth()) { Text(stringResource(if (r.lastClose == null) R.string.close_month else R.string.close_again)) }
+                else if (r.lastClose == null || r.changedSinceClose) MainButton(stringResource(if (r.lastClose == null) R.string.close_month else R.string.close_again)) { vm.closeMonth(r.period) }
                 Text(stringResource(R.string.close_help), style = MaterialTheme.typography.bodySmall)
             } }
         }

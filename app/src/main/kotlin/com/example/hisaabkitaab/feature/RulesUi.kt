@@ -35,14 +35,14 @@ fun RulesScreen(vm: LedgerViewModel, accounts: List<AccountBalance>, categories:
     var editing by remember { mutableStateOf<Pair<Boolean, RuleEntity?>>(false to null) }
     var nothing by remember { mutableStateOf(false) }
     SubScreen(stringResource(R.string.rules), back, snack) { inner ->
-        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Text(stringResource(R.string.rules_help)) }
             if (undo.isNotEmpty()) item { Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(pluralStringResource(R.plurals.rule_changed, undo.size, undo.size), Modifier.weight(1f)); TextButton({ vm.undoRule() }) { Text(stringResource(R.string.undo)) } } } }
             item { Button({ editing = true to null }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_rule)) } }
             if (rules.isEmpty()) item { Empty(stringResource(R.string.no_rules)) }
             items(rules, key = { it.id }) { r ->
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), border = CardDefaults.outlinedCardBorder()) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), shape = MaterialTheme.shapes.large) {
                     Column(Modifier.clickableRow { editing = true to r }.padding(16.dp), Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(ruleName(r), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
