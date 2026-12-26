@@ -143,7 +143,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
             }) },
             snackbarHost = { SnackbarHost(snack) },
             bottomBar = {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
                     @Composable fun item(t: Tab, icon: androidx.compose.ui.graphics.vector.ImageVector) = this@NavigationBar.run {
                         NavigationBarItem(tab == t && !reviewing, { tab = t; reviewing = false }, { Icon(icon, null) }, label = { BarLabel(t.label) }, colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.primary)) }
                     item(Tab.HOME, Icons.Outlined.Home); item(Tab.ACTIVITY, Icons.AutoMirrored.Outlined.ReceiptLong)
@@ -156,7 +156,8 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 if (reviewing) ReviewScreen(drafts.orEmpty(), rules, categories, people, { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) }, due, { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } }, { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; adding = true } },
                     { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { paste = "" })
                 else when (tab) {
-                    Tab.HOME -> HomeScreen(vm, overview, { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY }, toReview, { toReview?.let { vm.period.value = it; closing = true } }, budgets, drafts?.size ?: 0, plan, { planning = true }, due, { regular = true }, { prefs.setHideAmounts(!prefs.hideAmounts.value) }, people, { tab = Tab.WALLETS }, { reviewing = true }, { add() }, { addingAccount = true }) { selected = it }
+                    Tab.HOME -> HomeScreen(vm, overview, { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY }, toReview, { toReview?.let { vm.period.value = it; closing = true } }, budgets, drafts?.size ?: 0, plan, { planning = true }, due, { regular = true }, { prefs.setHideAmounts(!prefs.hideAmounts.value) }, people, { tab = Tab.WALLETS }, { reviewing = true },
+                        { t -> if (accounts.isEmpty()) addingAccount = true else { preset = AddPreset(t, null); draftId = null; adding = true } }, { add() }, { addingAccount = true }) { selected = it }
                     Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories) { selected = it }
                     Tab.WALLETS -> WalletsScreen(overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
                     Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }

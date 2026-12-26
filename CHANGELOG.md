@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Home: a new balance card shows how far through the month you are and what you can spend per day, with buttons to add an expense or income straight away. Things waiting for your review sit just below it. Everything that was on Home is still there.
+- New colours in the whole app: blue in light mode, green in dark mode.
+- Recent transactions say "Today" and "Yesterday".
 - New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
 
 ## 0.3.0

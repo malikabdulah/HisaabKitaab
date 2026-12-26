@@ -33,6 +33,10 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
 
+/** "Today" and "Yesterday" where they apply, otherwise the date. */
+@Composable fun dayLabel(epochDay: Long): String = when (LocalDate.now().toEpochDay() - epochDay) {
+    0L -> stringResource(R.string.today); 1L -> stringResource(R.string.yesterday); else -> shortDate(epochDay) }
+
 fun shortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
 /** A dated button. Only days between [min] and [max] can be chosen; a day already set stays available. */

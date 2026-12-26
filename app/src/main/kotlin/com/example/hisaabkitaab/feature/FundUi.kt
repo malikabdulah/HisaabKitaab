@@ -148,12 +148,11 @@ private fun FundAmountDialog(vm: LedgerViewModel, f: FundBalance, act: FundActio
 }
 
 @Composable
-fun PlanCard(p: PlanView, onClick: () -> Unit) = Card(onClick, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), border = CardDefaults.outlinedCardBorder()) {
+fun PlanCard(p: PlanView, onClick: () -> Unit) = Card(onClick, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-        Row {
-            Column(Modifier.weight(1f)) { Text(stringResource(R.string.available_to_spend), color = MaterialTheme.colorScheme.onSurfaceVariant); Text(money(p.plan.available), style = MaterialTheme.typography.titleMedium.merge(Tabular)) }
-            Column(Modifier.weight(1f)) { Text(stringResource(R.string.per_day), color = MaterialTheme.colorScheme.onSurfaceVariant); Text(money(p.plan.daily), style = MaterialTheme.typography.titleMedium.merge(Tabular)) }
-        }
+        // The daily figure is on the balance card, beside the day of the month.
+        Text(stringResource(R.string.available_to_spend), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(money(p.plan.available), style = MaterialTheme.typography.titleLarge.merge(Tabular), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         if (p.plan.shortfall > 0) Text(stringResource(R.string.shortfall, money(p.plan.shortfall)), color = MaterialTheme.colorScheme.error)
         if (p.plan.limitedByBudget) Text(stringResource(R.string.per_day_budget), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(pluralStringResource(R.plurals.days_left, p.plan.days, p.plan.days, shortDate(p.lastDay)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

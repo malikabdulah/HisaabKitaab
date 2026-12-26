@@ -20,15 +20,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.core.money.formatPkr
 import com.example.hisaabkitaab.core.time.Period
+import com.example.hisaabkitaab.core.ui.LocalAccents
 import com.example.hisaabkitaab.data.repository.AddType
 import com.example.hisaabkitaab.data.local.*
 import com.example.hisaabkitaab.domain.ledger.AccountKind
@@ -60,27 +60,30 @@ private val Pad = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom =
 })
 
 /** Steps between the months in [months], which are the ones with something to show. */
-@Composable fun PeriodPicker(p: Period, months: List<Period>, onPick: (Period) -> Unit) = Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable fun PeriodPicker(p: Period, months: List<Period>, onPick: (Period) -> Unit) {
     val before = months.lastOrNull { it.start < p.start }; val after = months.firstOrNull { it.start > p.start }
     val alone = before == null && after == null
-    if (!alone) IconButton({ before?.let(onPick) }, enabled = before != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.previous_month)) }
-    val day = DateTimeFormatter.ofPattern("d MMM")
-    Text(if (p.start.dayOfMonth == 1) p.start.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-        else "${p.start.format(day)} – ${p.endExclusive.minusDays(1).format(DateTimeFormatter.ofPattern("d MMM yyyy"))}", style = MaterialTheme.typography.titleMedium)
-    if (!alone) IconButton({ after?.let(onPick) }, enabled = after != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.next_month)) }
+    // Pulled out by the button's own padding, so the arrow itself lines up with everything below it.
+    Row(Modifier.heightIn(min = 48.dp).offset(x = if (alone) 0.dp else (-12).dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!alone) IconButton({ before?.let(onPick) }, enabled = before != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.previous_month)) }
+        val day = DateTimeFormatter.ofPattern("d MMM")
+        Text(if (p.start.dayOfMonth == 1) p.start.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+            else "${p.start.format(day)} – ${p.endExclusive.minusDays(1).format(DateTimeFormatter.ofPattern("d MMM yyyy"))}", style = MaterialTheme.typography.titleMedium)
+        if (!alone) IconButton({ after?.let(onPick) }, enabled = after != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.next_month)) }
+    }
 }
 
-@Composable private fun Metric(label: String, minor: Long, modifier: Modifier = Modifier) = Column(modifier) {
+@Composable internal fun Metric(label: String, minor: Long, modifier: Modifier = Modifier) = Column(modifier) {
     Text(label, style = MaterialTheme.typography.bodyMedium)
     Text(money(minor), style = MaterialTheme.typography.titleMedium.merge(Tabular), fontWeight = FontWeight.SemiBold)
 }
 
-@Composable private fun Panel(modifier: Modifier = Modifier, colors: CardColors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), border: androidx.compose.foundation.BorderStroke? = CardDefaults.outlinedCardBorder(), content: @Composable ColumnScope.() -> Unit) = Card(
-    Modifier.fillMaxWidth().clip(CardDefaults.shape).then(modifier), colors = colors, border = border,
+@Composable private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Card(
+    Modifier.fillMaxWidth().clip(CardDefaults.shape).then(modifier), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest),
 ) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), content = content) }
 
 @Composable
-fun HomeScreen(vm: LedgerViewModel, o: Overview?, onSeeAll: (Period) -> Unit, toReview: Period?, onReviewMonth: () -> Unit, budgets: List<BudgetProgress>, pending: Int, plan: PlanView?, onPlan: () -> Unit, due: List<DueItem>, onRegular: () -> Unit, onHide: () -> Unit, people: List<PersonBalance>, onPeople: () -> Unit, onReview: () -> Unit, onAdd: () -> Unit, onAddAccount: () -> Unit, onOpen: (ActivityRow) -> Unit) {
+fun HomeScreen(vm: LedgerViewModel, o: Overview?, onSeeAll: (Period) -> Unit, toReview: Period?, onReviewMonth: () -> Unit, budgets: List<BudgetProgress>, pending: Int, plan: PlanView?, onPlan: () -> Unit, due: List<DueItem>, onRegular: () -> Unit, onHide: () -> Unit, people: List<PersonBalance>, onPeople: () -> Unit, onReview: () -> Unit, onQuickAdd: (AddType) -> Unit, onAdd: () -> Unit, onAddAccount: () -> Unit, onOpen: (ActivityRow) -> Unit) {
     if (o == null) return Loading()
     val all by vm.months.collectAsStateWithLifecycle()
     val current = remember(all) { all.firstOrNull { java.time.LocalDate.now() in it } }
@@ -89,31 +92,10 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, onSeeAll: (Period) -> Unit, to
     val now = java.time.LocalDate.now() in o.period
     LazyColumn(Modifier.fillMaxSize(), contentPadding = Pad, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { PeriodPicker(o.period, months) { vm.period.value = it } }
-        item {
-            val c = MaterialTheme.colorScheme
-            val dark = c.background.luminance() < .5f
-            // The one strong block of brand colour, so the main figure is found first.
-            Panel(colors = CardDefaults.cardColors(if (dark) c.primaryContainer else c.primary, if (dark) c.onPrimaryContainer else c.onPrimary), border = null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(if (now) R.string.recorded_balance else R.string.balance_now), Modifier.weight(1f))
-                    val hidden = LocalHideAmounts.current
-                    IconButton(onHide) { Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts)) }
-                }
-                Text(money(o.liquid), style = MaterialTheme.typography.headlineLarge.merge(Tabular), fontWeight = FontWeight.SemiBold)
-                if (o.owed != 0L) Text(stringResource(R.string.card_owed, money(o.owed)), style = MaterialTheme.typography.bodyMedium)
-                HorizontalDivider(color = LocalContentColor.current.copy(alpha = .25f))
-                Row(Modifier.fillMaxWidth()) {
-                    Metric(stringResource(R.string.income), o.totals.income, Modifier.weight(1f))
-                    Metric(stringResource(R.string.personal_spending), o.totals.spending, Modifier.weight(1f))
-                }
-                Text(stringResource(R.string.balance_note), style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        // These are about today, so they would be misleading beside another month.
-        if (now && toReview != null) item {
-            Card(onReviewMonth, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)) {
-                Text(stringResource(R.string.review_last_month, toReview.start.format(DateTimeFormatter.ofPattern("MMMM"))), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
-        }
+        item { BalanceCard(o, now, plan, onHide, onQuickAdd) }
+        // A finished month to review is about today, so it would be misleading beside another month.
+        val month = toReview.takeIf { now }
+        if (pending > 0 || month != null) item { WaitingShapes(pending, onReview, month, onReviewMonth) }
         if (now && plan != null) item { PlanCard(plan, onPlan) }
         val soon = due.filter { it.dueDay <= java.time.LocalDate.now().toEpochDay() + 14 }
         if (now && soon.isNotEmpty()) {
@@ -126,14 +108,6 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, onSeeAll: (Period) -> Unit, to
             Panel(Modifier.clickableRow(onPeople)) {
                 Row { Metric(stringResource(R.string.owed_to_you), owedToMe, Modifier.weight(1f)); Metric(stringResource(R.string.you_owe_total), iOwe, Modifier.weight(1f)) }
                 Text(stringResource(R.string.owed_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (pending > 0) item {
-            Card(onReview, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(androidx.compose.ui.res.pluralStringResource(R.plurals.pending_review, pending, pending), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.review), fontWeight = FontWeight.SemiBold)
-                }
             }
         }
         if (budgets.isNotEmpty()) {
@@ -187,12 +161,15 @@ fun EntryRow(r: ActivityRow, onOpen: (ActivityRow) -> Unit, showDate: Boolean = 
     val type = typeLabel(r.type)
     val title = r.title.ifBlank { r.categoryName ?: type }
     val moneyIn = r.type == EntryType.INCOME || r.type == EntryType.REFUND
+    val accents = LocalAccents.current
+    // The icon says what kind of entry it is; the colour only makes the same kinds easier to spot.
+    val moved = r.type in setOf(EntryType.TRANSFER, EntryType.CARD_PAYMENT, EntryType.OPENING, EntryType.ADJUSTMENT)
     FlatRow({ onOpen(r) }, { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supporting = { Text(listOfNotNull(if (showDate) shortDate(r.epochDay) else null, type.takeIf { it != title }, r.people, r.accountNames.takeIf { it != withinAccount }).joinToString(" · ")) },
-        leading = { Box(Modifier.size(40.dp).background(if (moneyIn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, CircleShape), Alignment.Center) { Icon(when (r.type) {
+        supporting = { Text(listOfNotNull(if (showDate) dayLabel(r.epochDay) else null, type.takeIf { it != title }, r.people, r.accountNames.takeIf { it != withinAccount }).joinToString(" · ")) },
+        leading = { Box(Modifier.size(40.dp).background(if (moneyIn) MaterialTheme.colorScheme.primaryContainer else if (moved) accents.iconTwo else accents.iconOne, RoundedCornerShape(14.dp)), Alignment.Center) { Icon(when (r.type) {
             EntryType.EXPENSE -> Icons.AutoMirrored.Outlined.ReceiptLong; EntryType.INCOME -> Icons.Outlined.Payments
             EntryType.TRANSFER, EntryType.CARD_PAYMENT -> Icons.Outlined.SwapHoriz
-            EntryType.REFUND -> Icons.Outlined.Replay; EntryType.OPENING, EntryType.ADJUSTMENT -> Icons.Outlined.Tune; else -> Icons.Outlined.Group }, null, Modifier.size(20.dp), if (moneyIn) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) } },
+            EntryType.REFUND -> Icons.Outlined.Replay; EntryType.OPENING, EntryType.ADJUSTMENT -> Icons.Outlined.Tune; else -> Icons.Outlined.Group }, null, Modifier.size(20.dp), if (moneyIn) MaterialTheme.colorScheme.onPrimaryContainer else accents.onAccent) } },
         trailing = { Text(sign + money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular), textAlign = TextAlign.End,
             color = if (moneyIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) })
 }

@@ -218,6 +218,7 @@
     <string name="not_now">Not now</string>
     <string name="capture_disclosure">Android notification access can expose notifications from other apps. We process only alerts from the apps and SMS senders you choose, on your device, discard unrelated content, and never upload message text. Capture can miss alerts, so check your balances from time to time.</string>
     <plurals name="pending_review"><item quantity="one">%1$d transaction to review</item><item quantity="other">%1$d transactions to review</item></plurals>
+    <plurals name="waiting_review"><item quantity="one">transaction to review</item><item quantity="other">transactions to review</item></plurals>
     <string name="err_csv_empty">That file has no rows to import.</string>
     <string name="hidden_amount">Rs. ••••</string>
     <string name="show_amounts">Show amounts</string>
@@ -367,6 +368,8 @@
     <string name="available_to_spend">Available to spend</string>
     <string name="per_day">Per day</string>
     <string name="shortfall">%1$s short of what is set aside or owed.</string>
+    <string name="per_day_value">Per day %1$s</string>
+    <string name="day_of">Day %1$d of %2$d</string>
     <string name="see_calculation">See calculation</string>
     <string name="plan_funds">Set aside in your funds</string>
     <string name="plan_held">Held for others</string>
@@ -396,6 +399,8 @@
     <string name="delete">Delete</string>
     <string name="pattern_why">Recorded %1$d times, %2$s, last for %3$s.</string>
     <string name="overdue_since">Not recorded, due %1$s</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
     <string name="due_today">Due today</string>
     <string name="due_on">Due %1$s</string>
     <string name="about">About %1$s</string>
