@@ -247,11 +247,11 @@ fun EntryRow(r: ActivityRow, onOpen: (ActivityRow) -> Unit, showDate: Boolean = 
     val c = LocalIsland.current; val type = typeLabel(r.type); val title = r.title.ifBlank { r.categoryName ?: type }
     val moneyIn = r.type == EntryType.INCOME || r.type == EntryType.REFUND
     val (color, icon) = when (r.type) {
-        EntryType.EXPENSE -> c.yellow to Icons.AutoMirrored.Outlined.ReceiptLong
+        EntryType.EXPENSE -> c.coral to Icons.AutoMirrored.Outlined.ReceiptLong
         EntryType.INCOME -> c.land to Icons.Outlined.Payments
         EntryType.REFUND -> c.land to Icons.Outlined.Replay
         EntryType.TRANSFER -> c.lilac to Icons.Outlined.SwapHoriz
-        EntryType.CARD_PAYMENT -> c.peach to Icons.Outlined.CreditCard
+        EntryType.CARD_PAYMENT -> c.lilac to Icons.Outlined.CreditCard
         EntryType.OPENING, EntryType.ADJUSTMENT -> c.white to Icons.Outlined.Tune
         else -> c.blue to Icons.Outlined.Group
     }

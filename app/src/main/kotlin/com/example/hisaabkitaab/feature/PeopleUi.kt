@@ -153,7 +153,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                 if (kind == MoreKind.REFUND && fund != null) Row(Modifier.fillMaxWidth().clickableRow { toFund = !toFund }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(toFund, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.refund_to_fund, fund.name)) }
                 if (kind == MoreKind.SPLIT || kind == MoreKind.PAID_FOR_ME || kind == MoreKind.REFUND && refund == null && unlinked)
-                    Picker(stringResource(R.string.category), expense, expense.find { it.id == category }, { it.name }, tried && category == null, isle.yellow to Icons.Outlined.Category) { category = it.id }
+                    Picker(stringResource(R.string.category), expense, expense.find { it.id == category }, { it.name }, tried && category == null, isle.coral to Icons.Outlined.Category) { category = it.id }
                 if (kind == MoreKind.SPLIT || kind == MoreKind.PAID_FOR_ME) EventPick(events, event) { event = it }
                 OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, leadingIcon = { FieldStone(isle.white, Icons.Outlined.Edit) }, singleLine = true)
                 OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, leadingIcon = { FieldStone(isle.white, Icons.AutoMirrored.Outlined.Notes) }, maxLines = 4)

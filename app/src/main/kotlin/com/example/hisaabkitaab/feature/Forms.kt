@@ -156,7 +156,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
             if (type == AddType.TRANSFER)
                 Picker(stringResource(R.string.to_account), accounts.filter { it.id != from }, accounts.find { it.id == to }, { it.name }, tried && to == null, accounts.find { it.id == to }.let { a -> (a?.let { accountColor(it.kind, isle) } ?: isle.white) to (a?.let { accountIcon(it.kind) } ?: Icons.Outlined.AccountBalanceWallet) }) { to = it.id }
             else if (!held) {
-                Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null, isle.yellow to Icons.Outlined.Category) { chosenCategory = it.id }
+                Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null, (if (type == AddType.INCOME) isle.land else isle.coral) to Icons.Outlined.Category) { chosenCategory = it.id }
             }
             OutlinedTextField(title, { chosenTitle = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, leadingIcon = { FieldStone(isle.white, Icons.Outlined.Edit) }, singleLine = true)
             if (type != AddType.TRANSFER && usableFunds.isNotEmpty()) {

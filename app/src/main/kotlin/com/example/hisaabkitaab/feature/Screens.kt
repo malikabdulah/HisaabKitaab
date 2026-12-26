@@ -214,7 +214,7 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
             Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp)) {
                 val share = maxOf(0, c.totalMinor).toDouble() / spent
                 LabelledAmount(c.name, if (c.totalMinor <= 0) money(c.totalMinor) else stringResource(R.string.amount_share, money(c.totalMinor), if (share < .01) "<1" else "${Math.round(share * 100)}"))
-                Meter(share.toFloat())
+                Meter(share.toFloat(), chartColors().spending)
             }
         }
         item { SectionTitle(stringResource(R.string.events)); Text(stringResource(R.string.events_help), color = MaterialTheme.colorScheme.onSurfaceVariant) }

@@ -58,9 +58,9 @@ object ChartScale {
     }
 }
 
-/** Income and spending keep these colours everywhere they are charted. Checked for colour blindness and contrast in both themes. */
-private data class ChartColors(val income: Color, val spending: Color)
-@Composable private fun chartColors() = if (MaterialTheme.colorScheme.background.luminance() < .5f) ChartColors(Color(0xFF8FE06A), Color(0xFFFF8063)) else ChartColors(Color(0xFF1F7A3A), Color(0xFFF26B4D))
+/** Green is money in and coral is money spent, in every bar. Checked together for colour blindness and contrast: change neither alone. */
+data class ChartColors(val income: Color, val spending: Color)
+@Composable fun chartColors() = if (MaterialTheme.colorScheme.background.luminance() < .5f) ChartColors(Color(0xFF8FE06A), Color(0xFFFF8063)) else ChartColors(Color(0xFF156030), Color(0xFFE0532F))
 
 @Composable private fun Key(color: Color, label: String) = Row(verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.size(12.dp).clip(CircleShape).background(color)); Spacer(Modifier.width(6.dp))

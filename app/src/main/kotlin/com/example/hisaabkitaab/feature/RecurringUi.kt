@@ -75,7 +75,7 @@ fun RecurringScreen(vm: LedgerViewModel, accounts: List<AccountBalance>, categor
             if (items.isNotEmpty()) item { SectionTitle(stringResource(R.string.all_regular)) }
             items(items, key = { it.id }) { r ->
                 val c = LocalIsland.current
-                StoneRow({ Stone(if (r.income) c.land else c.yellow, if (r.income) Icons.Outlined.Payments else Icons.AutoMirrored.Outlined.ReceiptLong, 46.dp, c.ink) }, r.title, if (r.status == RecurringStatus.PAUSED) stringResource(R.string.paused) else cadenceText(r.cadence, r.every), { editing = r to null }) { Figure(r.amountMinor, if (r.income) "+" else "") }
+                StoneRow({ Stone(if (r.income) c.land else c.coral, if (r.income) Icons.Outlined.Payments else Icons.AutoMirrored.Outlined.ReceiptLong, 46.dp, c.ink) }, r.title, if (r.status == RecurringStatus.PAUSED) stringResource(R.string.paused) else cadenceText(r.cadence, r.every), { editing = r to null }) { Figure(r.amountMinor, if (r.income) "+" else "") }
             }
         }
     }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- One colour each for money in (green) and money spent (coral), in lists, categories, budgets and charts. The chart colours are darker and easier to tell apart, also with colour blindness.
+
 ## 0.4.0
 
 - New look for the whole app: coloured islands, stones and a new font, in light and dark. Every feature is still there, and how money is recorded and calculated has not changed.

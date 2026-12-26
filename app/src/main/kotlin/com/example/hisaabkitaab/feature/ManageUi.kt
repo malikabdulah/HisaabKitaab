@@ -179,7 +179,7 @@ fun CategoriesScreen(vm: LedgerViewModel, back: () -> Unit) {
                 val parentArchived = c.parentId != null && list.find { it.id == c.parentId }?.archived == true
                 val isle = LocalIsland.current; val child = c.parentId != null
                 Box(Modifier.padding(start = if (child) 30.dp else 0.dp)) {
-                    StoneRow({ NameStone(c.name, if (c.archived) MaterialTheme.colorScheme.surfaceVariant else if (direction == CategoryDirection.EXPENSE) isle.yellow else isle.land, if (child) 36.dp else 46.dp) }, c.name, if (c.archived) stringResource(R.string.archived) else null, { renaming = c }) {
+                    StoneRow({ NameStone(c.name, if (c.archived) MaterialTheme.colorScheme.surfaceVariant else if (direction == CategoryDirection.EXPENSE) isle.coral else isle.land, if (child) 36.dp else 46.dp) }, c.name, if (c.archived) stringResource(R.string.archived) else null, { renaming = c }) {
                         if (!parentArchived) TextButton({ vm.archiveCategory(c.id, !c.archived) }) { Text(stringResource(if (c.archived) R.string.unarchive else R.string.archive)) } }
                 }
             }
