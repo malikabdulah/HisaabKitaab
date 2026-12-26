@@ -24,6 +24,8 @@ Colours live in `core/ui/Theme.kt`, shapes in `core/ui/Island.kt`, shared pieces
 ## Islands
 The main figure of a page sits on one island that runs off both sides of the screen. One island per page. Its colour says where you are: green for Home and funds, lilac for Wallets and events, blue for Insights, the monthly review and people, and an account's own colour on its page.
 
+A new entry rises from the bottom as an island of its own: yellow for an expense, green for income, lilac for a transfer. It holds the amount, one row of white chips, one row of choices and the number keys. Everything else waits behind Details.
+
 ## Stones
 Soft, slightly uneven shapes that start a row or act as a shortcut. Colour follows meaning and never changes with position: green for money in and coral for money spent, here and in every bar; yellow for cash and adding; lilac for transfers, card payments and wallets; peach for cards and money held for others; blue for people and time. Outside entries and bars, coral also marks what needs attention or cannot be undone, always with words.
 

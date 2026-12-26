@@ -77,7 +77,8 @@ fun <T> IslandTabs(options: List<T>, selected: T, name: @Composable (T) -> Strin
     val ink = LocalIsland.current.ink
     options.forEach { o -> val on = o == selected
         Box(Modifier.weight(1f).clip(CircleShape).background(if (on) ink else Color.White.copy(alpha = .55f)).selectable(on, role = Role.Tab) { onPick(o) }.heightIn(min = 48.dp).padding(horizontal = 6.dp), Alignment.Center) {
-            Text(name(o), color = if (on) Color.White else ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1) }
+            val full = MaterialTheme.typography.labelLarge.fontSize // Shrinks rather than lose a letter when text is very large.
+            androidx.compose.foundation.text.BasicText(name(o), style = MaterialTheme.typography.labelLarge.copy(color = if (on) Color.White else ink, fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(full * .5f, full, full * .05f)) }
     }
 }
 

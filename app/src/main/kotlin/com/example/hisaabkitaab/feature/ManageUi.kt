@@ -49,17 +49,21 @@ fun DateButton(text: String, epochDay: Long?, max: Long = DayLimits.entryMax(), 
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).clickableRow { open = true }.heightIn(min = 56.dp).padding(end = 16.dp), Arrangement.spacedBy(10.dp), androidx.compose.ui.Alignment.CenterVertically) {
         FieldStone(LocalIsland.current.blue, Icons.Outlined.Event); Text(text, Modifier.weight(1f).padding(start = 2.dp), style = MaterialTheme.typography.bodyLarge)
     }
-    if (open) {
-        val last = maxOf(max, epochDay ?: max); val first = minOf(min ?: DayLimits.entryMin(), epochDay ?: last, last)
-        val years = LocalDate.ofEpochDay(first).year..LocalDate.ofEpochDay(last).year
-        val state = rememberDatePickerState((epochDay ?: LocalDate.now().toEpochDay()).coerceIn(first, last) * 86_400_000L, yearRange = years, selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = Math.floorDiv(utcTimeMillis, 86_400_000L) in first..last
-            override fun isSelectableYear(year: Int) = year in years
-        })
-        DatePickerDialog({ open = false }, {
-            TextButton({ state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()) }; open = false }, enabled = state.selectedDateMillis != null) { Text(stringResource(R.string.ok)) }
-        }) { DatePicker(state) }
-    }
+    if (open) DateDialog(epochDay, max, min, { open = false }, onPick)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DateDialog(epochDay: Long?, max: Long = DayLimits.entryMax(), min: Long? = null, onClose: () -> Unit, onPick: (Long) -> Unit) {
+    val last = maxOf(max, epochDay ?: max); val first = minOf(min ?: DayLimits.entryMin(), epochDay ?: last, last)
+    val years = LocalDate.ofEpochDay(first).year..LocalDate.ofEpochDay(last).year
+    val state = rememberDatePickerState((epochDay ?: LocalDate.now().toEpochDay()).coerceIn(first, last) * 86_400_000L, yearRange = years, selectableDates = object : SelectableDates {
+        override fun isSelectableDate(utcTimeMillis: Long) = Math.floorDiv(utcTimeMillis, 86_400_000L) in first..last
+        override fun isSelectableYear(year: Int) = year in years
+    })
+    DatePickerDialog(onClose, {
+        TextButton({ state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()) }; onClose() }, enabled = state.selectedDateMillis != null) { Text(stringResource(R.string.ok)) }
+    }) { DatePicker(state) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

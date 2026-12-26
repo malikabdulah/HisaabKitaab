@@ -219,6 +219,12 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     fun renamePerson(id: String, name: String) = viewModelScope.launch { services.db.people().rename(id, name.trim()) }
     fun setPersonArchived(id: String, archived: Boolean) = viewModelScope.launch { services.db.people().setArchived(id, archived) }
     fun refundable() = dao.activity("", 100, listOf(EntryType.EXPENSE, EntryType.SHARED_EXPENSE))
+    /** The account last used for [type] and its categories, most used first. By name, which no two accounts share. */
+    suspend fun usual(type: AddType): Pair<String?, List<String>> {
+        if (type == AddType.TRANSFER) return null to emptyList()
+        val rows = dao.activity("", 60, listOf(if (type == AddType.INCOME) EntryType.INCOME else EntryType.EXPENSE)).first()
+        return rows.firstOrNull()?.accountNames to rows.mapNotNull { it.categoryName }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+    }
     suspend fun refundTarget(entryId: String) = services.db.people().refundTarget(entryId)
 
     fun saveMore(f: MoreForm, done: (CommandResult) -> Unit) = viewModelScope.launch {

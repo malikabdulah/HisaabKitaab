@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Adding an entry is quicker: amount, account, date and category sit on one panel with number keys. It suggests the account you used last and puts your most used categories first. "Details" opens the full form with everything kept.
 - One colour each for money in (green) and money spent (coral), in lists, categories, budgets and charts. The chart colours are darker and easier to tell apart, also with colour blindness.
 
 ## 0.4.0

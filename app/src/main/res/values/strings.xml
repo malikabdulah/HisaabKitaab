@@ -517,6 +517,14 @@
     <string name="lend_short">Lend</string>
     <string name="bills_short">Bills</string>
     <string name="today">Today</string>
+    <string name="details">Details</string>
+    <string name="all_categories">All categories</string>
+    <string name="to_x">To %1$s</string>
+    <string name="choose_account">Choose an account.</string>
+    <string name="choose_to">Choose where it goes.</string>
+    <string name="choose_category">Choose a category.</string>
+    <string name="key_delete">Delete last digit</string>
+    <string name="key_point">Decimal point</string>
     <string name="yesterday">Yesterday</string>
     <string name="tomorrow">Tomorrow</string>
     <string name="a_to_b">%1$s to %2$s</string>

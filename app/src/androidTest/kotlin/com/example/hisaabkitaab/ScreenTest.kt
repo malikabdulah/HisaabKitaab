@@ -60,7 +60,9 @@ abstract class ScreenTest {
     protected fun SemanticsNodeInteraction.press() { performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
     protected fun save() = ui.onNodeWithText("Save").press()
     /** Home adds from its own buttons, the other tabs from Add. */
-    protected fun startAdd() { val add = hasContentDescription("Add") and hasClickAction(); val home = hasText("Expense") and hasClickAction()
+    protected fun startAdd() { startPanel(); tap("Details") }
+    /** Stops at the compact panel. */
+    protected fun startPanel() { val add = hasContentDescription("Add") and hasClickAction(); val home = hasText("Expense") and hasClickAction()
         ui.waitUntil(15_000) { ui.onAllNodes(add or home).fetchSemanticsNodes().isNotEmpty() }; ui.onAllNodes(add or home).onFirst().performClick(); ui.waitForIdle() }
     protected fun openAdd(type: String) { startAdd(); wait("Title (optional)"); ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).press() }
     protected fun openMore(kind: String) { startAdd(); wait("Title (optional)"); ui.onNode(hasText(kind) and hasClickAction()).press(); ui.waitForIdle() }

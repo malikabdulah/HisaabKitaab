@@ -25,6 +25,13 @@ val StoneShape = GenericShape { size, _ ->
     moveTo(23 * x, 2 * y); c(33f, 0f, 43f, 7f, 44f, 18f); c(45f, 29f, 45f, 40f, 33f, 43f); c(21f, 46f, 6f, 43f, 3f, 31f); c(0f, 19f, 1f, 14f, 8f, 7f); c(15f, 0f, 17f, 3f, 23f, 2f); close()
 }
 
+/** The top of an island rising from the bottom of the screen. */
+val ShoreShape = GenericShape { size, _ ->
+    val u = size.width / 390f
+    moveTo(0f, 30 * u); cubicTo(14 * u, 16 * u, 56 * u, 14 * u, 120 * u, 11 * u); cubicTo(186 * u, 7 * u, 262 * u, 0f, 326 * u, 8 * u); cubicTo(356 * u, 12 * u, 378 * u, 18 * u, 390 * u, 32 * u)
+    lineTo(size.width, size.height); lineTo(0f, size.height); close()
+}
+
 /** Land that runs off both sides of the screen. The curves keep their size; only the middle grows with the content. */
 val IslandShape = GenericShape { size, d ->
     val x = size.width / 390f; val u = size.width / 390f; val h = size.height

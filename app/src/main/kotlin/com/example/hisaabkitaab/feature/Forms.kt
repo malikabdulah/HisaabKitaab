@@ -112,7 +112,13 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     val ruleAccount = rule[RuleField.ACCOUNT]?.takeIf { id -> accounts.any { it.id == id && (type != AddType.INCOME || it.kind.isLiquid) } }
     val ruleFund = rule[RuleField.FUND]?.takeIf { type == AddType.EXPENSE }
     val category = chosenCategory ?: ruleCategory
-    val from = chosenFrom ?: ruleAccount ?: accounts.singleOrNull()?.id
+    // A plain new entry starts as the compact panel. Anything that arrives with details of its own opens the full form.
+    val plain = edit == null && draft == null && preset?.due == null && preset?.fundId == null
+    var details by rememberSaveable { mutableStateOf(!plain) }
+    val compact = !details && panelFits()
+    val usual by produceState<Pair<String?, List<String>>>(null to emptyList(), type) { value = if (plain) vm.usual(type) else null to emptyList() }
+    val usualAccount = accounts.find { it.name == usual.first && type != AddType.TRANSFER && (type != AddType.INCOME || it.kind.isLiquid) }?.id
+    val from = chosenFrom ?: ruleAccount ?: accounts.singleOrNull()?.id ?: usualAccount
     val fundId = if (fundTouched) chosenFund else chosenFund ?: ruleFund
     val title = chosenTitle ?: (if (draft != null) rule[RuleField.TITLE] else null) ?: draft?.merchant.orEmpty()
     var rememberCategory by rememberSaveable { mutableStateOf(false) }
@@ -133,13 +139,40 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
 
     val filled = listOf(amount, chosenTitle.orEmpty(), notes, fee, chosenCategory.orEmpty(), chosenFrom.orEmpty(), to.orEmpty(), "$epochDay").joinToString("\u001f")
     val initially = rememberSaveable { filled }
-    FormSheet(filled != initially && !saving, onDismiss) {
+    val submit: () -> Unit = {
+        tried = true; error = null
+        val a = from; val ok = parsed as? Money.ParseResult.Ok
+        if (ok != null && a != null && accounts.any { it.id == a } && feeMinor != null && (if (type == AddType.TRANSFER) to != null else held || category != null)) {
+            saving = true
+            val now = System.currentTimeMillis()
+            val learn = buildList {
+                if (rememberCategory && active && !held && category != null && category != ruleCategory) add(RuleEntity(UUID.randomUUID().toString(), RuleEngine.normalize(name), income = type == AddType.INCOME, categoryId = category,
+                    title = title.trim().takeIf { draft?.merchant != null && it.isNotEmpty() && it != draft.merchant }, createdAt = now))
+                if (rememberAccount && active && draft?.accountHint != null && from != ruleAccount) add(RuleEntity(UUID.randomUUID().toString(), accountHint = draft.accountHint, source = draft.source, accountId = from, createdAt = now))
+            }
+            vm.save(AddForm(type, ok.minor, a, to, category, title, LocalDate.ofEpochDay(epochDay), key, draft?.id, notes, feeMinor, feeCategory, edit?.id, fund, preset?.due, learn, EventLink(event).takeIf { type == AddType.EXPENSE && !held && (edit != null || event != null) })) { r ->
+                saving = false
+                if (r is CommandResult.Success) onSaved(r.entryId) else error = failure(r)
+            }
+        }
+    }
+    val isle = LocalIsland.current; val land = when (type) { AddType.EXPENSE -> isle.yellow; AddType.INCOME -> isle.land; AddType.TRANSFER -> isle.lilac }
+    FormSheet(filled != initially && !saving, onDismiss, land.takeIf { compact }) {
+        if (compact) {
+            val sources = accounts.filter { type != AddType.INCOME || it.kind.isLiquid }
+            AddPanel(type, { type = it; chosenCategory = null }, amount, { amount = it }, (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }?.let { amountError(it.reason) },
+                sources, from, { chosenFrom = it; if (to == it) to = null }, to, { to = it }, categories.filter { it.direction == direction }, usual.second, category, { chosenCategory = it },
+                epochDay, { epochDay = it }, tried, error, saving, {
+                    if (epochDay > LocalDate.now().toEpochDay()) Text(stringResource(R.string.future_date), style = MaterialTheme.typography.bodyMedium)
+                    EntryNotes(accounts.find { it.id == from }, if (type == AddType.INCOME) null else typedMinor, epochDay, isle.ink)
+                }, onMore, { details = true }, submit)
+            return@FormSheet
+        }
         LaunchedEffect(Unit) { if (edit == null && draft?.amountMinor == null && preset?.due == null) focus.requestFocus() }
         Column(Modifier.padding(horizontal = PageSide).imePadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-            val isle = LocalIsland.current
             val invalid = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
-            PageIsland(when (type) { AddType.EXPENSE -> isle.yellow; AddType.INCOME -> isle.land; AddType.TRANSFER -> isle.lilac }) {
+            PageIsland(land) {
                 if (edit != null) Text(stringResource(R.string.edit_transaction), style = MaterialTheme.typography.titleLarge)
                 // A due date fixes the type, so it cannot be settled by something unrelated.
                 if (preset?.due != null) Text(stringResource(R.string.settles_due, preset.due.item.title, shortDate(preset.due.dueDay)), style = MaterialTheme.typography.titleMedium)
@@ -188,23 +221,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
         }
             // Pinned below the scrolling fields so Save stays reachable above the keyboard.
             error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-            Button({
-                tried = true; error = null
-                val a = from; val ok = parsed as? Money.ParseResult.Ok
-                if (ok != null && a != null && accounts.any { it.id == a } && feeMinor != null && (if (type == AddType.TRANSFER) to != null else held || category != null)) {
-                    saving = true
-                    val now = System.currentTimeMillis()
-                    val learn = buildList {
-                        if (rememberCategory && active && !held && category != null && category != ruleCategory) add(RuleEntity(UUID.randomUUID().toString(), RuleEngine.normalize(name), income = type == AddType.INCOME, categoryId = category,
-                            title = title.trim().takeIf { draft?.merchant != null && it.isNotEmpty() && it != draft.merchant }, createdAt = now))
-                        if (rememberAccount && active && draft?.accountHint != null && from != ruleAccount) add(RuleEntity(UUID.randomUUID().toString(), accountHint = draft.accountHint, source = draft.source, accountId = from, createdAt = now))
-                    }
-                    vm.save(AddForm(type, ok.minor, a, to, category, title, LocalDate.ofEpochDay(epochDay), key, draft?.id, notes, feeMinor, feeCategory, edit?.id, fund, preset?.due, learn, EventLink(event).takeIf { type == AddType.EXPENSE && !held && (edit != null || event != null) })) { r ->
-                        saving = false
-                        if (r is CommandResult.Success) onSaved(r.entryId) else error = failure(r)
-                    }
-                }
-            }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp), enabled = !saving) { Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium) }
+            Button(submit, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp), enabled = !saving) { Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium) }
         }
     }
 }
