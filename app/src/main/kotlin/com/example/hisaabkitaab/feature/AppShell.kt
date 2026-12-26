@@ -89,6 +89,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     val scope = rememberCoroutineScope()
     val res = LocalResources.current
     val accounts = overview?.accounts?.filter { !it.archived }.orEmpty()
+    val feel = haptics()
     fun saved(id: String, message: String = res.getString(R.string.saved)) {
         scope.launch {
             if (snack.say(message, res.getString(R.string.undo), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed)
@@ -200,7 +201,20 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 }
             }
             val weights by vm.weights.collectAsStateWithLifecycle()
-            AddBar(bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, add, { bar = BarMode.NAV }, accounts, categories,
+            val favourites by prefs.favourites.collectAsStateWithLifecycle()
+            val current = plan
+            // Worked out by the same planner as the rest of the app, so what is shown is what recording it gives.
+            val preview = remember(bar, pad.minor, pad.type, pad.accountId, pad.categoryId, pad.epochDay, budgets, current, weights, favourites) { if (bar != BarMode.PAD) null else {
+                val income = pad.type == AddType.INCOME; val overall = budgets.find { it.scope == com.example.hisaabkitaab.data.local.BudgetEntity.OVERALL }
+                val inMonth = overview?.period?.let { java.time.LocalDate.ofEpochDay(pad.epochDay) in it } != false
+                val x = com.example.hisaabkitaab.domain.budget.PurchaseSimulator.preview(overview?.totals?.income ?: 0, overview?.totals?.spending ?: 0, pad.minor, income, accounts.find { it.id == pad.accountId }?.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CREDIT_CARD,
+                    overall?.takeIf { inMonth }?.let { it.limitMinor - it.spentMinor }, current?.inputs?.let { i -> if (inMonth) i else i.copy(budgetRemaining = null) }, java.time.LocalDate.now(), current?.lastDay?.let(java.time.LocalDate::ofEpochDay))
+                val parent = categories.find { it.id == pad.categoryId }?.parentId
+                // The closest budget speaks first: this category, then its group, then everything.
+                val over = if (income || !inMonth) null else listOfNotNull(budgets.find { it.scope == pad.categoryId }, budgets.find { it.scope == parent }, overall).firstOrNull { it.spentMinor + pad.minor > it.limitMinor }?.let { it.name to it.spentMinor + pad.minor - it.limitMinor }
+                PadPreview(x.budgetLeft.takeIf { !income }, x.daily, over, favourites, weights?.second.orEmpty().mapNotNull { it.categoryId }.groupingBy { it }.eachCount())
+            } }
+            AddBar(bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, add, { bar = BarMode.NAV }, accounts, categories, preview, { prefs.toggleFavourite(it) },
                 onType = { t ->
                     if (t == AddType.TRANSFER) { bar = BarMode.NAV; preset = AddPreset(t, null); draftId = null; adding = true }
                     else {
@@ -217,21 +231,25 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                     }
                 },
                 onMore = { k -> bar = BarMode.NAV; openMore(MoreStart(k)) },
-                onDetails = { preset = AddPreset(pad.type, null, amountMinor = pad.minor.takeIf { it > 0 }, accountId = pad.accountId, categoryId = pad.categoryId); draftId = null; bar = BarMode.NAV; adding = true },
+                onDetails = { preset = AddPreset(pad.type, null, amountMinor = pad.minor.takeIf { it > 0 }, accountId = pad.accountId, categoryId = pad.categoryId, epochDay = pad.epochDay); draftId = null; bar = BarMode.NAV; adding = true },
                 onSave = {
                     val typed = pad.parsed; val account = pad.accountId; val category = pad.categoryId; val editingId = pad.editing
+                    if (typed is Money.ParseResult.Invalid) feel.refused()
                     if (typed is Money.ParseResult.Invalid) pad.error = if (pad.text.all { it == '0' || it == '.' }) R.string.err_amount_empty else amountError(typed.reason)
                     else if (typed is Money.ParseResult.Ok && !pad.saving) {
                         pad.saving = true; pad.error = null
                         val name = categories.find { it.id == category }?.name.orEmpty(); val title = pad.title
                         val amount = if (hiding) hiddenText else formatPkr(typed.minor)
                         val done: (CommandResult) -> Unit = { r ->
-                            if (r is CommandResult.Success) {
-                                pad.savedId = r.entryId; pad.saving = false; bar = BarMode.NAV
+                            if (r is CommandResult.Success) feel.done() else feel.refused()
+                            if (r is CommandResult.Success && editingId == null && pad.another) pad.next(typed.minor)
+                            else if (r is CommandResult.Success) {
+                                // An entry for another month never reaches this scale, so there is nothing to wait for.
+                                pad.savedId = r.entryId.takeIf { editingId != null || java.time.LocalDate.ofEpochDay(pad.epochDay) in vm.period.value }; pad.saving = false; bar = BarMode.NAV
                                 if (editingId == null) saved(r.entryId, res.getString(R.string.amount_added, name, amount)) else scope.launch { snack.say(res.getString(R.string.updated)) }
                             } else { pad.saving = false; pad.error = failure(r) }
                         }
-                        if (editingId == null) vm.save(AddForm(pad.type, typed.minor, account.orEmpty(), null, category, "", java.time.LocalDate.now(), pad.key), done)
+                        if (editingId == null) vm.save(AddForm(pad.type, typed.minor, account.orEmpty(), null, category, "", java.time.LocalDate.ofEpochDay(pad.epochDay), pad.key), done)
                         else vm.changeAmount(editingId, typed.minor, pad.key, funds, eventLinks, done)
                     }
                 })
@@ -256,7 +274,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     if (addingFund) FundEditor(vm, null) { addingFund = false }
     if (budgetEditor.first) BudgetDialog(vm, categories, budgetEditor.second) { budgetEditor = false to null }
     if (addingAccount) ModalBottomSheet({ addingAccount = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        AccountForm(vm, { addingAccount = false }, Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp))
+        AccountForm(vm, { addingAccount = false }, Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) { addingAccount = false; settings = true }
     }
     editing?.let { e -> AddSheet(vm, accounts, allCategories.filter { !it.archived || it.id == e.categoryId || it.id == e.feeCategoryId }, null, e, funds, null, emptyList(), events, eventLinks[e.logicalEventId], {}, { editing = null }) {
         editing = null; scope.launch { snack.say(res.getString(R.string.updated)) } } }

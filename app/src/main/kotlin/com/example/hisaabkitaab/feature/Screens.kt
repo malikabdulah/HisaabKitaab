@@ -57,7 +57,7 @@ private val Edges = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom
 
 @Composable fun kindLabel(k: AccountKind) = stringResource(when (k) {
     AccountKind.CASH -> R.string.kind_cash; AccountKind.BANK -> R.string.kind_bank
-    AccountKind.DIGITAL_WALLET -> R.string.kind_wallet; else -> R.string.kind_card
+    AccountKind.DIGITAL_WALLET -> R.string.kind_wallet; AccountKind.BROKER -> R.string.kind_broker; else -> R.string.kind_card
 })
 
 /** Steps between the months in [months], which are the ones with something to show. */
@@ -107,7 +107,7 @@ fun typeLabel(t: EntryType) = stringResource(when (t) {
     EntryType.TRANSFER -> R.string.transfer; EntryType.CARD_PAYMENT -> R.string.type_card_payment; EntryType.REFUND -> R.string.type_refund
     EntryType.ADJUSTMENT -> R.string.type_adjustment; EntryType.SHARED_EXPENSE -> R.string.split_bill; EntryType.PAID_FOR_USER -> R.string.paid_for_me
     EntryType.LEND -> R.string.lent; EntryType.LOAN_REPAID_TO_USER -> R.string.got_back; EntryType.BORROW -> R.string.borrowed; EntryType.REPAY_BORROWED -> R.string.paid_back
-    EntryType.CUSTODIAL_RECEIPT -> R.string.held_received; EntryType.CUSTODIAL_SPEND -> R.string.held_spent
+    EntryType.CUSTODIAL_RECEIPT -> R.string.held_received; EntryType.CUSTODIAL_SPEND -> R.string.held_spent; EntryType.WRITE_OFF -> R.string.wrote_off
 })
 
 fun signOf(r: ActivityRow) = when (r.type) {

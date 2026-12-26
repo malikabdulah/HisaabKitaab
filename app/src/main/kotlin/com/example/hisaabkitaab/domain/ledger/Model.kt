@@ -5,6 +5,8 @@ import java.time.LocalDate
 enum class AccountKind(val isLiquid: Boolean, val isUserAccount: Boolean) {
     CASH(true, true), BANK(true, true), DIGITAL_WALLET(true, true),
     CREDIT_CARD(false, true),
+    /** Money at a broker, and money on its way to one. The user's own, but never everyday cash, so it is kept out of every list of accounts to pay from. */
+    BROKER(false, true), TRANSIT(false, true),
     RECEIVABLE(false, false), PAYABLE(false, false), CUSTODIAL(false, false),
     INCOME(false, false), EXPENSE(false, false), EQUITY(false, false),
 }
@@ -21,7 +23,7 @@ data class Posting(val account: LedgerAccount, val signedMinor: Long, val catego
 
 enum class EntryType {
     OPENING, EXPENSE, INCOME, TRANSFER, CARD_PAYMENT, REFUND, LEND, LOAN_REPAID_TO_USER,
-    BORROW, REPAY_BORROWED, SHARED_EXPENSE, PAID_FOR_USER, CUSTODIAL_RECEIPT, CUSTODIAL_SPEND, ADJUSTMENT,
+    BORROW, REPAY_BORROWED, SHARED_EXPENSE, PAID_FOR_USER, CUSTODIAL_RECEIPT, CUSTODIAL_SPEND, ADJUSTMENT, WRITE_OFF,
 }
 
 /** A balanced financial event. Can only be built through [PostingFactory] or [reversal]. */

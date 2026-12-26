@@ -123,7 +123,7 @@
     <string name="unlock_reason">Unlock your records</string>
     <string name="your_data">Your data</string>
     <string name="import_csv">Import CSV</string>
-    <string name="import_help">Bring in expenses or income exported from Notion or a spreadsheet.</string>
+    <string name="import_help">Bring in a bank statement, or a list of expenses or income from Notion or a spreadsheet, saved as CSV.</string>
     <string name="export_csv">Export CSV</string>
     <string name="export_help">CSV files may contain sensitive financial information and are not encrypted. Choose where to save.</string>
     <string name="backup">Encrypted backup</string>
@@ -601,4 +601,48 @@
     <string name="balance_history">Balance checks</string>
     <string name="use_detected">Use %1$s</string>
     <string name="detected_help">Your bank reported this. You will see what it changes before anything is saved.</string>
+
+    <!-- Bank statements -->
+    <string name="err_not_csv">That file is a PDF or a spreadsheet, which cannot be read. Ask your bank for the CSV version, or save the spreadsheet as CSV.</string>
+    <string name="statement_account">This statement is for</string>
+    <string name="column_out">Money out</string>
+    <string name="column_in">Money in</string>
+    <string name="column_signed">One amount for both</string>
+    <string name="column_side">Debit or credit</string>
+    <string name="column_balance">Balance after each</string>
+    <string name="statement_empty">No payments were found. Check the columns.</string>
+    <string name="statement_range">%1$d payments, %2$s to %3$s</string>
+    <string name="statement_opening">Balance at the start</string>
+    <string name="statement_closing">Balance at the end</string>
+    <string name="statement_adds_up">Every balance on the statement adds up.</string>
+    <string name="statement_gap">Some balances do not follow from the line before, so a line may be missing.</string>
+    <string name="statement_no_balance">The statement shows no balance, so it cannot be checked.</string>
+    <string name="statement_all">Add payments</string>
+    <string name="statement_balance_only">Only set the balance</string>
+    <plurals name="statement_new"><item quantity="one">%1$d new payment will be added.</item><item quantity="other">%1$d new payments will be added.</item></plurals>
+    <plurals name="statement_known"><item quantity="one">%1$d is already in your records and will be left alone.</item><item quantity="other">%1$d are already in your records and will be left alone.</item></plurals>
+    <plurals name="statement_held"><item quantity="one">%1$d payment into this card could be a bill you paid or a refund, so record it yourself.</item><item quantity="other">%1$d payments into this card could be bills you paid or refunds, so record them yourself.</item></plurals>
+    <string name="statement_adjust">Start the account with %1$s %2$s, so the balance at the end matches</string>
+    <string name="more_word">more</string>
+    <string name="less_word">less</string>
+    <string name="statement_adjust_help">It is dated before the first payment and counts as neither income nor spending.</string>
+    <string name="set_balance">Set balance</string>
+    <string name="statement_as_list">Read it as a plain list instead</string>
+    <string name="kind_broker">Broker</string>
+    <string name="wrote_off">Written off</string>
+
+    <!-- Trying an amount on the number pad -->
+    <string name="over_budget_by">%1$s: %2$s over</string>
+    <string name="your_budget">Budget</string>
+    <string name="budget_would_leave">%1$s of budget left</string>
+    <string name="a_day">%1$s a day</string>
+    <string name="saved_one">Saved %1$s. Ready for the next.</string>
+    <string name="favourite">Mark or unmark as favourite</string>
+    <string name="another_date">Another date</string>
+    <string name="calculator">Calculator</string>
+    <string name="add_another">Add another</string>
+    <string name="op_plus">Plus</string>
+    <string name="op_minus">Minus</string>
+    <string name="op_times">Times</string>
+    <string name="op_divide">Divided by</string>
 </resources>

@@ -72,21 +72,23 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
     val openBackup = rememberLauncherForActivityResult(OpenDocument()) { it?.let(vm::openBackup) }
     val openCsv = rememberLauncherForActivityResult(OpenDocument()) { it?.let(vm::openCsv) }
     fun protect(action: () -> Unit) = if (locked) lock.authenticate(activity, action) else action()
-    val leave = { if (csv != null) vm.csv.value = null else back() }
+    val statement by vm.statement.collectAsStateWithLifecycle()
+    val leave = { if (csv != null) vm.csv.value = null else if (statement != null) vm.statement.value = null else back() }
     BackHandler(onBack = leave)
     LaunchedEffect(message) { message?.let { m ->
         snack.showSnackbar(if (m.arg != null) res.getString(m.text, m.arg) else res.getString(m.text)); vm.message.value = null } }
 
-    Scaffold(topBar = { TopAppBar({ Text(csv?.let { stringResource(R.string.import_title, it.rows.size) } ?: stringResource(R.string.settings)) },
+    Scaffold(topBar = { TopAppBar({ Text(csv?.let { stringResource(R.string.import_title, it.rows.size) } ?: stringResource(if (statement != null) R.string.import_statement else R.string.settings)) },
         navigationIcon = { IconButton(leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(Modifier.padding(inner).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             val file = csv
             if (file != null) { ImportForm(vm, file, accounts, categories, busy); return@Column }
+            statement?.let { StatementForm(vm, it, accounts, busy); return@Column }
             imported?.let { r ->
                 Card(Modifier.fillMaxWidth().padding(16.dp)) { Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.import_done, r.added, r.present, r.invalid))
-                    if (r.added > 0) TextButton({ vm.undoImport(r.batchId) }, enabled = !busy) { Text(stringResource(R.string.import_undo)) }
+                    if (r.added > 0 || r.adjusted) TextButton({ vm.undoImport(r.batchId) }, enabled = !busy) { Text(stringResource(R.string.import_undo)) }
                 } }
             }
             Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
@@ -112,7 +114,7 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
                 CaptureSection(capture)
             }
             Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.your_data)) }
-            SettingRow(R.string.import_csv, if (accounts.isEmpty()) R.string.needs_account else R.string.import_help, !busy && accounts.isNotEmpty()) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
+            SettingRow(R.string.import_csv, R.string.import_help, !busy) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
             SettingRow(R.string.export_csv, R.string.export_help, !busy) { protect { export.launch("hisaab-kitaab-${LocalDate.now()}.csv") } }
             SettingRow(R.string.backup, R.string.backup_help, !busy) { protect { passphraseFor = true } }
             SettingRow(R.string.restore, R.string.restore_help, !busy) { protect { passphraseFor = false } }

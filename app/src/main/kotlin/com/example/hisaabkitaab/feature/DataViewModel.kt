@@ -30,7 +30,7 @@ import java.util.UUID
 
 data class Message(val text: Int, val arg: Int? = null)
 data class CsvFile(val header: List<String>, val rows: List<List<String>>, val mapping: ColumnMapping?)
-data class ImportDone(val batchId: String, val added: Int, val present: Int, val invalid: Int)
+data class ImportDone(val batchId: String, val added: Int, val present: Int, val invalid: Int, val adjusted: Boolean = false)
 
 /** File operations. Work runs in viewModelScope so it survives rotation. */
 class DataViewModel(private val services: LedgerServices, private val resolver: ContentResolver) : ViewModel() {
@@ -90,9 +90,20 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
         Message(R.string.msg_restored)
     }
 
+    val statement = MutableStateFlow<StatementFile?>(null)
+    private var listFile: CsvFile? = null
+    /** The same file, read as a plain list of expenses or income. */
+    fun asList() { csv.value = listFile; statement.value = null }
+
     fun openCsv(uri: Uri) = work {
-        val all = (resolver.openInputStream(uri) ?: throw IOException()).reader().use { Csv.read(it) }
+        val bytes = (resolver.openInputStream(uri) ?: throw IOException()).buffered()
+        // A PDF or a spreadsheet would be read as nonsense, so it is named instead.
+        bytes.mark(8); val start = ByteArray(4).also { bytes.read(it) }; bytes.reset()
+        if (String(start, Charsets.ISO_8859_1).let { it == "%PDF" || it.startsWith("PK") || it.startsWith("\u00D0\u00CF") }) return@work Message(R.string.err_not_csv)
+        val all = bytes.reader().use { Csv.read(it) }
+        val found = StatementPlanner.detect(all)
         if (all.size < 2) Message(R.string.err_csv_empty)
+        else if (found != null) { imported.value = null; listFile = CsvFile(all.first(), all.drop(1), ImportPlanner.suggest(all.first())); statement.value = found; null }
         else { imported.value = null; csv.value = CsvFile(all.first(), all.drop(1), ImportPlanner.suggest(all.first())); null }
     }
 
@@ -118,6 +129,34 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
         }
         when (val o = services.ledger.import(entries, created, UUID.randomUUID().toString())) {
             is ImportOutcome.Done -> { csv.value = null; imported.value = ImportDone(o.batchId, o.added, o.alreadyPresent, plan.invalid.size); null }
+            is ImportOutcome.Failed -> Message(R.string.import_failed)
+        }
+    }
+
+    suspend fun checkStatement(p: StatementPlan, account: String?): StatementCheck = withContext(Dispatchers.IO) {
+        if (account == null) return@withContext StatementCheck(emptyMap(), emptySet(), 0)
+        val first = p.rows.minOf { it.date }.toEpochDay(); val last = p.rows.maxOf { it.date }.toEpochDay()
+        val before = p.rows.map { "import:" + it.stableKey }.chunked(500).flatMap { services.db.data().keysPresent(it) }.map { it.removePrefix("import:") }
+            .filter { k -> services.db.ledger().entryByKey("import:$k")?.let { services.db.data().hasEffectiveVersion(it.logicalEventId) } == true }.toSet()
+        val own = before.mapNotNull { services.db.ledger().entryByKey("import:$it")?.id }.toSet()
+        val known = services.db.data().postingsOf(account, first - 2, last + 2).filter { it.entryId !in own }
+        StatementCheck(StatementPlanner.alreadyThere(p.rows.filter { it.stableKey !in before }, known), before, services.db.manage().balanceAsOf(account, last))
+    }
+
+    /** Adds the new rows, then makes the closing balance true with one adjustment before the first of them. Undo takes back all of it. */
+    fun importStatement(p: StatementPlan, rows: List<StatementRow>, account: String, name: String, adjust: Long?) = work {
+        val id = account.ifEmpty { (services.ledger.createAccount(name, com.example.hisaabkitaab.domain.ledger.AccountKind.BANK, 0, p.rows.minOf { it.date }) as? CommandResult.Success)?.entryId ?: return@work Message(R.string.import_failed) }
+        val own = services.ledger.account(id) ?: return@work Message(R.string.import_failed)
+        val rules = services.db.rules().all(); val known = services.db.ledger().categories().first()
+        val first = p.rows.minOf { it.date }; val last = p.rows.maxOf { it.date }
+        val entries = rows.map { r ->
+            val income = r.signedMinor > 0; val amount = Math.abs(r.signedMinor)
+            val category = RuleEngine.suggest(rules, RuleInput(r.title, income, amount))[RuleField.CATEGORY]?.takeIf { c -> known.any { it.id == c && (it.direction == CategoryDirection.INCOME) == income } } ?: if (income) "income.other" else "other"
+            ImportEntry(r.stableKey, if (income) EntryCommand.Income(own, amount, category) else EntryCommand.Expense(own, amount, category), EntryDetails(r.date, r.title))
+        } + listOfNotNull(adjust?.let { ImportEntry("balance:$id:$first:$last:${p.closing}", EntryCommand.Adjustment(own, it, "Statement balance"), EntryDetails(first.minusDays(1), notes = "Statement balance")) })
+        when (val o = services.ledger.import(entries, emptyList(), UUID.randomUUID().toString())) {
+            is ImportOutcome.Done -> { p.closing?.let { services.ledger.reconcile(own, last, it, null, "statement:" + UUID.randomUUID()) }
+                statement.value = null; imported.value = ImportDone(o.batchId, o.added - (if (adjust != null) 1 else 0).coerceAtMost(o.added), p.rows.size - rows.size, p.problems.count { it.second != StatementProblem.BALANCE }, adjust != null); null }
             is ImportOutcome.Failed -> Message(R.string.import_failed)
         }
     }

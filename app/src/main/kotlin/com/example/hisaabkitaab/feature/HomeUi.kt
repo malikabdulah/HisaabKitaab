@@ -129,6 +129,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
         now -> stringResource(if (ahead > 0) R.string.ahead_now else R.string.over_now, money(Math.abs(ahead)))
         else -> stringResource(if (ahead > 0) R.string.ahead_in else R.string.over_in, money(Math.abs(ahead)), named)
     }
+    val h = haptics()
     val pick = { s: Side -> side = if (side == s) null else s; close() }
 
     val rowsFlow = remember(o.period, side != null) { if (side == null) null else vm.sideActivity(o.period) }
@@ -164,7 +165,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                         Text(verdict, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.merge(Tabular))
                     }
                     val says = if (hidden) verdict else stringResource(R.string.scale_says, money(income), money(spending)) + " " + verdict
-                    Scale(scale, weights, draft, hidden, side, says, pick)
+                    Scale(scale, weights, draft, hidden, side, says) { h.pick(); pick(it) }
                     Box(Modifier.fillMaxWidth().height(4.dp).background(a.iron))
                 }
             }
@@ -282,8 +283,9 @@ private fun SideCard(label: Int, minor: Long, last: Pair<Period, Long>?, color: 
     val fill by animateColorAsState(if (on) color else MaterialTheme.colorScheme.surfaceContainerLowest, tween(160), label = "side")
     val ink by animateColorAsState(if (on) onColor else MaterialTheme.colorScheme.onSurface, tween(160), label = "ink")
     val turn by animateFloatAsState(if (on) 180f else 0f, tween(220), label = "turn")
+    val h = haptics()
     val quiet = if (on) ink else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxHeight().clip(CardShape).background(fill).toggleable(on, role = Role.Button) { onClick() }.heightIn(min = 100.dp).padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 10.dp)) {
+    Column(modifier.fillMaxHeight().clip(CardShape).background(fill).toggleable(on, role = Role.Button) { h.pick(); onClick() }.heightIn(min = 100.dp).padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(12.dp, 11.dp).background(if (on) onColor else color, WeightShape))
             Text(stringResource(label), Modifier.padding(start = 6.dp), color = quiet, fontSize = 15.sp, lineHeight = 20.sp)
@@ -335,16 +337,17 @@ private fun Waiting(icon: ImageVector, text: String, onReview: () -> Unit) =
     }
 
 @Composable
-private fun GroupBy(side: Side, by: Grouping, onPick: (Grouping) -> Unit) =
+private fun GroupBy(side: Side, by: Grouping, onPick: (Grouping) -> Unit) { val h = haptics()
     Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp).horizontalScroll(rememberScrollState()).padding(horizontal = Edge).selectableGroup(), Arrangement.spacedBy(8.dp)) {
         Grouping.entries.forEach { g ->
             val on = g == by
-            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest).selectable(on, role = Role.RadioButton) { onPick(g) }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) {
+            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest).selectable(on, role = Role.RadioButton) { h.pick(); onPick(g) }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) {
                 Text(stringResource(when (g) { Grouping.CATEGORY -> R.string.group_category; Grouping.ACCOUNT -> R.string.group_account; Grouping.PLACE -> if (side == Side.INCOME) R.string.group_place_income else R.string.group_place }),
                     color = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
             }
         }
     }
+}
 
 /** The icon on a weight. The heavier the group, the bigger its weight. */
 @Composable
@@ -372,7 +375,7 @@ private fun GroupRow(vm: LedgerViewModel, g: Group, side: Side, largest: Long, t
         if (hidden || g.totalMinor <= 0) null else if (percent < 1) stringResource(R.string.share_small) else stringResource(R.string.share, percent)).joinToString(", ")
     Column(Modifier.padding(horizontal = Edge).fillMaxWidth().slice(first, last)) {
         if (!first) Rule(72.dp)
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).semantics { if (open) collapse { onToggle(); true } else expand { onToggle(); true } }.heightIn(min = 64.dp).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickableRow(onToggle).semantics { if (open) collapse { onToggle(); true } else expand { onToggle(); true } }.heightIn(min = 64.dp).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             WeightTile(g.icon, if (side == Side.INCOME) a.incomeTint else a.spendingTint, if (hidden) .5f else g.totalMinor.toFloat() / largest)
             Column(Modifier.weight(1f)) { Text(g.name, fontSize = 16.sp, lineHeight = 22.sp); Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 20.sp) }
             Text((if (g.totalMinor < 0) "−" else "") + money(Math.abs(g.totalMinor)).removePrefix("Rs. "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
@@ -414,7 +417,7 @@ private fun EntryLine(vm: LedgerViewModel, r: ActivityRow, /** What it adds to t
     // In a day's card the day is above it, so the category takes its place; inside a group it is the other way round.
     val note = listOfNotNull(if (counts != null) shortDay(r.epochDay) else r.categoryName?.takeIf { it != title }, type.takeIf { !plainType }, r.people, r.accountNames).joinToString(", ")
     Column {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onToggle).semantics { if (open) collapse { onToggle(); true } else expand { onToggle(); true } }.heightIn(min = if (leading == null) 54.dp else 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickableRow(onToggle).semantics { if (open) collapse { onToggle(); true } else expand { onToggle(); true } }.heightIn(min = if (leading == null) 54.dp else 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             leading?.invoke()
             Column(Modifier.weight(1f)) { Text(title, fontSize = 16.sp, lineHeight = 22.sp); if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 20.sp) }
             val sign = if (counts == null) signOf(r) else if ((counts > 0) == (r.type == EntryType.INCOME)) "+" else "−"

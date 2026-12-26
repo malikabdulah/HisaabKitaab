@@ -34,6 +34,8 @@ sealed interface EntryCommand {
     data class CustodialSpend(
         val from: LedgerAccount, val custodial: LedgerAccount, val amount: Long, val heldMinor: Long,
     ) : EntryCommand
+    /** A debt given up. Nothing was paid, so it is neither spending nor income and no cash moves. */
+    data class WriteOff(val account: LedgerAccount, val amount: Long, val outstandingMinor: Long) : EntryCommand
     data class Adjustment(val account: LedgerAccount, val deltaMinor: Long, val reason: String) : EntryCommand
 }
 
@@ -87,7 +89,7 @@ object PostingFactory {
                 Posting(expenseAccount(c.from.currency), c.amount, c.categoryId), Posting(c.from, -c.amount))
         }
         is EntryCommand.Income -> {
-            amount(c.amount); liquid(c.to); category(c.categoryId)
+            amount(c.amount); check(c.to.kind.isLiquid || c.to.kind == AccountKind.BROKER, LedgerError.WRONG_ACCOUNT_KIND); category(c.categoryId)
             EntryType.INCOME to listOf(
                 Posting(c.to, c.amount), Posting(incomeAccount(c.to.currency), -c.amount, c.categoryId))
         }
@@ -148,6 +150,12 @@ object PostingFactory {
             amount(c.amount); own(c.from); kind(c.custodial, AccountKind.CUSTODIAL)
             check(c.amount <= c.heldMinor, LedgerError.EXCEEDS_OUTSTANDING)
             EntryType.CUSTODIAL_SPEND to move(c.custodial, c.from, c.amount)
+        }
+        is EntryCommand.WriteOff -> {
+            amount(c.amount); check(c.account.kind == AccountKind.RECEIVABLE || c.account.kind == AccountKind.PAYABLE, LedgerError.WRONG_ACCOUNT_KIND)
+            check(c.amount <= c.outstandingMinor, LedgerError.EXCEEDS_OUTSTANDING)
+            val equity = equityAccount(c.account.currency)
+            EntryType.WRITE_OFF to if (c.account.kind == AccountKind.RECEIVABLE) move(equity, c.account, c.amount) else move(c.account, equity, c.amount)
         }
         is EntryCommand.Adjustment -> {
             own(c.account); signedAmount(c.deltaMinor)

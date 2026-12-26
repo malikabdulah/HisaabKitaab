@@ -99,7 +99,7 @@ interface LedgerDao {
           (SELECT COALESCE(SUM(p.signedMinor), 0) FROM posting p JOIN account a ON a.id = p.accountId
              WHERE p.entryId = en.id AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')) AS ownNet,
           (SELECT GROUP_CONCAT(name, ' → ') FROM (SELECT a.name AS name FROM posting p JOIN account a ON a.id = p.accountId
-             WHERE p.entryId = en.id AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')
+             WHERE p.entryId = en.id AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD','BROKER','TRANSIT')
              GROUP BY a.id ORDER BY MIN(p.signedMinor))) AS accountNames,
           (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT DISTINCT a.name AS name FROM posting p JOIN account a ON a.id = p.accountId
              WHERE p.entryId = en.id AND a.kind IN ('RECEIVABLE','PAYABLE','CUSTODIAL') ORDER BY a.name)) AS people,

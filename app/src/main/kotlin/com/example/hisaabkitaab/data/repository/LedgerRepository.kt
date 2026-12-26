@@ -270,6 +270,7 @@ class LedgerRepository(
     private suspend fun withCurrentLimits(c: EntryCommand, details: EntryDetails): EntryCommand = when (c) {
         is EntryCommand.RepaidToUser -> c.copy(outstandingMinor = db.people().balance(c.receivable.id))
         is EntryCommand.RepayBorrowed -> c.copy(outstandingMinor = -db.people().balance(c.payable.id))
+        is EntryCommand.WriteOff -> c.copy(outstandingMinor = Math.abs(db.people().balance(c.account.id)))
         is EntryCommand.CustodialSpend -> c.copy(heldMinor = -db.people().balance(c.custodial.id))
         is EntryCommand.Refund -> details.refundOfEvent?.let { c.copy(refundableMinor = db.people().spent(it) - db.people().refunded(it)) } ?: c
         else -> c

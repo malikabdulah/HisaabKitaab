@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -46,7 +47,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
 
-fun Modifier.clickableRow(onClick: () -> Unit) = clickable(role = Role.Button, onClick = onClick)
+fun Modifier.clickableRow(onClick: () -> Unit) = composed { val h = haptics(); clickable(role = Role.Button) { h.tick(); onClick() } }
 
 @Composable fun addTypeLabel(t: AddType) = stringResource(when (t) {
     AddType.EXPENSE -> R.string.expense; AddType.INCOME -> R.string.income; AddType.TRANSFER -> R.string.transfer })
@@ -117,7 +118,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     val fund = usableFunds.find { it.id == fundId }.takeIf { type != AddType.TRANSFER }
     val held = fund?.kind == FundKind.HELD
     var feeCategory by rememberSaveable { mutableStateOf(edit?.feeCategoryId ?: "fees") }
-    var epochDay by rememberSaveable { mutableLongStateOf(edit?.epochDay ?: draft?.epochDay ?: LocalDate.now().toEpochDay()) }
+    var epochDay by rememberSaveable { mutableLongStateOf(edit?.epochDay ?: draft?.epochDay ?: preset?.epochDay ?: LocalDate.now().toEpochDay()) }
     // One key per sheet, kept through rotation, so repeated taps can only ever post once.
     val key = rememberSaveable { UUID.randomUUID().toString() }
     var tried by rememberSaveable { mutableStateOf(false) }
@@ -232,7 +233,7 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
             Text(stringResource(R.string.use_detected, stringResource(balanceName(r.draft.balanceType), money(r.draft.balanceMinor!!)) + (r.draft.accountHint?.let { " ••$it" } ?: ""))) } }
         if (detected.isNotEmpty()) Text(stringResource(R.string.detected_help), style = MaterialTheme.typography.bodySmall)
         if (onImport != null) OutlinedButton(onImport, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.import_statement)) }
-        Picker(stringResource(R.string.account_type), AccountKind.entries.filter { it.isUserAccount }, kind, { kindLabel(it) }, false) { if (name == cash) name = ""; kind = it }
+        Picker(stringResource(R.string.account_type), AccountKind.entries.filter { it.isUserAccount && it != AccountKind.TRANSIT }, kind, { kindLabel(it) }, false) { if (name == cash) name = ""; kind = it }
         OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.account_name)) }, singleLine = true,
             isError = tried && name.isBlank() || taken && !saving, supportingText = if (taken && !saving) ({ Text(stringResource(R.string.name_taken)) }) else if (tried && name.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
         val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }

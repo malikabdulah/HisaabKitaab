@@ -12,6 +12,9 @@
 - Alerts now also give the fee, the date and time, what kind of payment it was and the balance your bank reported. Bank emails can be shared to the app; they are read on the phone and not kept.
 - The review inbox offers likely matches: the same payment from another channel, something you already typed in, the other half of a transfer between your own accounts, cash from an ATM, or the purchase a refund belongs to. Nothing is joined or recorded until you say so, and links can be undone.
 - Balances: start an account from a balance your bank reported, or compare one with your records at that moment. A difference shows what could explain it before offering an adjustment, which never counts as income or spending.
+- Bank statements saved as CSV can be imported whole, money in and money out together. The app finds the table, checks that every balance follows from the one before, skips what you already have, and can make the closing balance match without touching income or spending. Importing the same file twice adds nothing, and an import can be undone. PDF statements are not supported.
+- Number pad: see what an amount does to your budget and daily figure before you record it. There is a calculator, a quick date, clear, add another, and favourites (hold a category).
+- Buttons and keys answer with a light touch, if touch vibration is on in your phone's settings.
 - Recent transactions say "Today" and "Yesterday".
 - New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
 - SMS apps that list several unread messages together are read one message at a time, and a message shown again is not added twice.
